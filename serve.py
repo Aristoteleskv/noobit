@@ -24,6 +24,23 @@ AUTH_BASES = [b.strip().rstrip("/") for b in os.environ.get(
 AUTH_UNAVAILABLE_LOGGED = set()
 
 
+def _response_cookies(headers):
+    try:
+        return list(headers.get_all("Set-Cookie") or [])
+    except Exception:
+        sc = headers.get("Set-Cookie") if headers else None
+        return [sc] if sc else []
+
+
+def _proxy_result(response, default_status=200):
+    return (
+        getattr(response, "status", None) or default_status,
+        response.read(),
+        response.headers.get("Content-Type", "application/json; charset=utf-8"),
+        _response_cookies(response.headers),
+    )
+
+
 def _rotate_log():
     try:
         if LOG.exists() and LOG.stat().st_size >= LOG_MAX_BYTES:
@@ -142,16 +159,11 @@ class H(http.server.SimpleHTTPRequestHandler):
                 if cookie:
                     req.add_header("Cookie", cookie)
                 with urllib.request.urlopen(req, timeout=5) as r:
-                    payload = r.read()
-                    ctype = r.headers.get("Content-Type", "application/json; charset=utf-8")
-                    cookies = []
-                    try:
-                        cookies = r.headers.get_all("Set-Cookie") or []
-                    except Exception:
-                        sc = r.headers.get("Set-Cookie")
-                        if sc:
-                            cookies = [sc]
-                    return (r.status or 200, payload, ctype, cookies)
+                    return _proxy_result(r)
+            except urllib.error.HTTPError as he:
+                # Respostas 4xx/5xx do backend sao respostas validas: devem chegar
+                # ao cliente (ex.: action=check -> 400), nao cair no 404 estatico.
+                return _proxy_result(he, he.code)
             except Exception as e:
                 if base not in AUTH_UNAVAILABLE_LOGGED:
                     log(f"AUTH backend indisponivel {base}: {e}")

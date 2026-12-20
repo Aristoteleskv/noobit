@@ -28,6 +28,15 @@ tmp_patch/*_work/
 tmp_patch/verify_remaster/
 tmp_patch/becouse_eye_import*/
 tmp_patch/becouse_eye_test*.swf
+tmp_patch/*.php
+tmp_patch/*.txt
+tmp_patch/*.json
+tmp_patch/*.png
+tmp_patch/head_sym/
+tmp_patch/head_symbols/
+tmp_patch/head_symbols_cur/
+tmp_patch/sym_new/
+tmp_patch/sym_old/
 
 # Backups gerados pelos scripts de remaster
 *.bak

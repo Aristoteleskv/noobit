@@ -61,9 +61,40 @@ python remaster_char_assets.py
 
 O script usa apenas o JDK e o FFDec locais (Java detectado por `JAVA_HOME`/`PATH`, com fallback para `C:\Tools\jdk-17\bin\java.exe`, e `tools/ffdec/ffdec.jar`).
 
+## Avatar da conta logada (rede-social-dev)
+
+O launcher em `http://127.0.0.1:876/` deteta a sessão do rede-social-dev com
+`/api/bitstrips_auth.php?action=status&format=json` e envia ao `CharBuilder.swf`
+os flashvars usados pelo builder integrado: `user_id`, `char_id`, `uid`, `bs_code`,
+`local`, `name`, `sex`, `gender` e `age`. O `head_id` salvo no banco é usado como
+`char_id`, por isso o avatar existente é carregado em vez de criar um personagem novo.
+Se houver avatar guardado, o builder abre diretamente no modo **Advanced** (o wizard/Easy
+começa na seleção de género e não mostra o avatar salvo); o botão de alternância do
+próprio SWF permite voltar ao Easy.
+
+O save no Advanced agora usa `user_id` da sessão como fallback quando `head_id` é
+`-1`/vazio e, em modo local, não redireciona para páginas antigas (`/user/`,
+`/character/<id>/`). O SWF avisa a página via `ExternalInterface.call("bitstrips_avatar_saved", id)`;
+o launcher mostra a confirmação e o `builder.php` atualiza a miniatura do perfil.
+
+O `CharBuilder.swf` local foi reconstruído com `build_char_bridge.py`, que combina:
+
+- a ponte de avatar (`tmp_patch/avatar_bridge_patch/scripts`): `load`/`save` em
+  `bitstrips_avatar.php`, leitura de `user_id`/`char_id` dos flashvars;
+- as paletas modernas já aplicadas por `remaster_char_assets.py`;
+- a correção do save local (notificação em vez de redirect).
+
+O original imediatamente anterior ficou em `Builds/CharBuilder.swf.pre_bridge.bak`.
+Para reconstruir novamente (assets locais, Java/FFDec necessários):
+
+```powershell
+python build_char_bridge.py
+```
+
 ## Melhorias aplicadas ao launcher/servidor
 
 - `serve.py`: `import base64` corrigido (o stub AMF dava `NameError`); payload AMF centralizado; log com rotação automática em 1 MB (`serve.log.1`); endpoint `/__log__` funcional; `/favicon.ico` servido por `favicon.svg`; backend de auth configurável por `BITSTRIPS_AUTH_BACKEND` e porta por `BITSTRIPS_PORT`.
+- `serve.py`: erros HTTP do backend (por exemplo `action=check` → 400) são repassados ao cliente com o respetivo status, em vez de caírem no 404 estático.
 - **Cache**: HTML e `/__log__` com `no-store`; `.wasm` com cache imutável; JS/CSS/SVG/imagens por 1 dia; SWF/JSON sem cache para acompanhar recompilações locais.
 - **CORS**: a origem permitida é espelhada (nunca `*` junto com cookies repassados ao backend).
 - `index.html`: reescrita de hosts antigos usa `location.origin` (funciona em qualquer porta/host); `letterbox` padronizado; requisições externas restantes aparecem no console e no painel de log.

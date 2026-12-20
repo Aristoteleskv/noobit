@@ -171,6 +171,10 @@ window.__BITSTRIPS_BUILDER__ = <?= json_encode([
       setStatus('Erro ao carregar builder: ' + (e && e.message ? e.message : e));
     }
   }
+  window.bitstrips_avatar_saved = function(id){
+    setStatus('Avatar guardado (ID ' + id + '). A atualizar preview...');
+    reloadThumb();
+  };
   boot();
 })();
 </script>
