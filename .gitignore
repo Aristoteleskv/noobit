@@ -16,6 +16,7 @@ tools/
 migration/
 exported_modern/
 modern/
+raw_parts/
 Character Builder/
 Comic Builder/
 Scene Builder/
