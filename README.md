@@ -78,11 +78,13 @@ O save agora usa `user_id` da sessão como fallback quando `head_id` é
 `-1`/vazio e, em modo local, não redireciona para páginas antigas (`/user/`,
 `/character/<id>/`). O SWF avisa a página via `ExternalInterface.call("bitstrips_avatar_saved", id)`;
 o launcher mostra a confirmação e o `builder.php` atualiza a miniatura do perfil.
-Ao guardar, `bitstrips_avatar.php` também escreve
-`uploads/<uid>/perfil/welcome_custom.svg` com o avatar do builder embutido (data URI PNG),
-substituindo o welcome padrão usado pelo rodapé e por `php/avatar.php?welcome=1`.
-O SVG anterior é copiado para `welcome_custom.bitstrips_prev.svg`; para repor o welcome
-gerado pelo estúdio, basta apagar `welcome_custom.svg` ou usar "Repôr gerado" no site.
+Ao guardar, `bitstrips_avatar.php` usa `bitstrips_welcome_svg.php` para escrever
+`uploads/<uid>/perfil/welcome_custom.svg` como **SVG vetorial real**: olhos, pálpebras,
+boca, tronco e braços ficam em grupos separados, com cores e estilo lidos do `char_data`.
+Não há PNG embutido — o SVG pisca, respira, balança e acena/fala em tempo real por CSS,
+inclusive quando é incluído inline no rodapé. O PNG do builder continua a ser apenas a
+miniatura. O SVG anterior é copiado para `welcome_custom.bitstrips_prev.svg`; para repor
+o welcome gerado pelo estúdio, basta apagar `welcome_custom.svg` ou usar "Repôr gerado".
 
 O `CharBuilder.swf` local foi reconstruído com `build_char_bridge.py`, que combina:
 
@@ -93,10 +95,10 @@ O `CharBuilder.swf` local foi reconstruído com `build_char_bridge.py`, que comb
 
 A integração dentro do site usa os ficheiros locais do rede-social-dev
 (`views/pages/bitstrips-builder.php`, `assets/estilos/bitstrips-builder.css` e
-`api/bitstrips_avatar.php`): a view já não cria card/canvas próprio nem padding extra —
-o player ocupa diretamente todo o `.center` — e o `char_id`, o cache-bust do SWF e o
-género do perfil foram alinhados com o launcher. Esses ficheiros pertencem ao site local
-e não são publicados aqui.
+`api/bitstrips_avatar.php`, `bitstrips_welcome_svg.php`): a view já não cria card/canvas
+próprio nem padding extra — o player ocupa diretamente todo o `.center` — e o `char_id`,
+o cache-bust do SWF e o género do perfil foram alinhados com o launcher. Esses ficheiros
+pertencem ao site local e não são publicados aqui.
 
 O original imediatamente anterior ficou em `Builds/CharBuilder.swf.pre_bridge.bak`.
 Para reconstruir novamente (assets locais, Java/FFDec necessários):
