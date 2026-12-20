@@ -90,6 +90,7 @@ def verify(payload: bytes) -> None:
         "LOCAL save_char_v2",
         "bitstrips_avatar_saved",
         "bitstrips_avatar.php",
+        "brothers_loaded",
     ):
         if needle not in text:
             raise RuntimeError(f"compiled SWF is missing {needle!r}")

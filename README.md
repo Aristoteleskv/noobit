@@ -68,9 +68,9 @@ O launcher em `http://127.0.0.1:876/` deteta a sessão do rede-social-dev com
 os flashvars usados pelo builder integrado: `user_id`, `char_id`, `uid`, `bs_code`,
 `local`, `name`, `sex`, `gender` e `age`. O `head_id` salvo no banco é usado como
 `char_id`, por isso o avatar existente é carregado em vez de criar um personagem novo.
-Se houver avatar guardado, o builder abre diretamente no modo **Advanced** (o wizard/Easy
-começa na seleção de género e não mostra o avatar salvo); o botão de alternância do
-próprio SWF permite voltar ao Easy.
+O builder abre no modo **Easy** por omissão, mas agora o wizard carrega os `brothers`
+a partir do avatar guardado (`bod.load_brothers()`) e desenha o avatar também no Easy.
+O botão interno do SWF continua a permitir alternar para **Advanced**.
 
 O save no Advanced agora usa `user_id` da sessão como fallback quando `head_id` é
 `-1`/vazio e, em modo local, não redireciona para páginas antigas (`/user/`,
@@ -83,6 +83,11 @@ O `CharBuilder.swf` local foi reconstruído com `build_char_bridge.py`, que comb
   `bitstrips_avatar.php`, leitura de `user_id`/`char_id` dos flashvars;
 - as paletas modernas já aplicadas por `remaster_char_assets.py`;
 - a correção do save local (notificação em vez de redirect).
+
+A integração dentro do site usa os ficheiros locais do rede-social-dev
+(`views/pages/bitstrips-builder.php` e `assets/estilos/bitstrips-builder.css`):
+o `char_id` do banco, o cache-bust do SWF e a proporção `750/560` foram alinhados
+com o launcher. Esses ficheiros pertencem ao site local e não são publicados aqui.
 
 O original imediatamente anterior ficou em `Builds/CharBuilder.swf.pre_bridge.bak`.
 Para reconstruir novamente (assets locais, Java/FFDec necessários):
@@ -98,6 +103,7 @@ python build_char_bridge.py
 - **Cache**: HTML e `/__log__` com `no-store`; `.wasm` com cache imutável; JS/CSS/SVG/imagens por 1 dia; SWF/JSON sem cache para acompanhar recompilações locais.
 - **CORS**: a origem permitida é espelhada (nunca `*` junto com cookies repassados ao backend).
 - `index.html`: reescrita de hosts antigos usa `location.origin` (funciona em qualquer porta/host); `letterbox` padronizado; requisições externas restantes aparecem no console e no painel de log.
+- **Responsividade**: o SWF é dimensionado pela proporção real da metadata (`aspect-ratio`) e limitado pela altura da janela; o mesmo padrão foi aplicado ao `builder.php` e à página `bitstrips-builder` do rede-social-dev (`750/560`, `showAll`, sem barras pretas).
 - Rota `/modern/` removida definitivamente do servidor (retorna 404; a pasta local não é servida).
 - Scripts de remaster: Java detectado dinamicamente em vez de caminho fixo.
 - Repositório git inicializado; `.gitignore` exclui logs, `__pycache__`, backups e diretórios temporários.

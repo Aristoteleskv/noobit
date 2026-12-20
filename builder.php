@@ -62,8 +62,9 @@ $sexoNorm = in_array($sexo, ['m','masculino','male','homem'], true) ? 'm' : (in_
 body{margin:0;background:#f4f7fb;font-family:Arial,sans-serif;color:#1f2937}
 .wrap{max-width:1120px;margin:16px auto;padding:0 12px}
 .card{background:#fff;border:1px solid #dbe3ef;border-radius:10px;padding:14px;margin-bottom:12px}
-#bs-ruffle-wrap{width:100%;max-width:980px;aspect-ratio:980/600;background:#111;border-radius:8px;overflow:hidden}
+#bs-ruffle-wrap{width:min(100%,980px,calc((100dvh - 220px) * 1.339286));aspect-ratio:750/560;max-height:calc(100dvh - 220px);margin:0 auto;background:#111;border-radius:8px;overflow:hidden}
 #bs-ruffle-wrap ruffle-player,#bs-ruffle-wrap object{width:100%;height:100%;display:block}
+@media(max-width:700px){.wrap{margin:8px auto;padding:0 8px}#bs-ruffle-wrap{width:100%;max-height:calc(100dvh - 190px)}}
 .meta{font-size:13px;color:#4b5563;margin-top:8px}
 .btn{display:inline-block;padding:8px 12px;border-radius:8px;background:#2563eb;color:#fff;text-decoration:none}
 </style>
@@ -145,12 +146,13 @@ window.__BITSTRIPS_BUILDER__ = <?= json_encode([
         preloader: false,
         warnOnUnsupportedContent: false,
         allowScriptAccess: true,
+        scale: 'showAll',
         logLevel: 'warn'
       });
 
       const LOCAL_PACK = "eJzj4mZkTywq4eJmZOQtTi3KTC3mZGQUTUoszkyOz8lMAvEEcyvji0tK09I4GRn5S4tTi+IzU1gYhMGsvMTcVDZun/zkxBxOMJuBEQBr/BZQ";
       const u = new URL('/rede-social-dev/bitstrips/Builds/CharBuilder.swf', window.location.origin);
-      u.searchParams.set('v', '20261220e');
+      u.searchParams.set('v', '20261220f');
       u.searchParams.set('pack', LOCAL_PACK);
       u.searchParams.set('btype', '4');
       u.searchParams.set('user_id', String(uid || 0));

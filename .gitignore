@@ -32,6 +32,7 @@ tmp_patch/*.php
 tmp_patch/*.txt
 tmp_patch/*.json
 tmp_patch/*.png
+tmp_patch/*.log
 tmp_patch/head_sym/
 tmp_patch/head_symbols/
 tmp_patch/head_symbols_cur/
