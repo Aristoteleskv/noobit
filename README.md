@@ -79,12 +79,15 @@ O save agora usa `user_id` da sessão como fallback quando `head_id` é
 `/character/<id>/`). O SWF avisa a página via `ExternalInterface.call("bitstrips_avatar_saved", id)`;
 o launcher mostra a confirmação e o `builder.php` atualiza a miniatura do perfil.
 Ao guardar, `bitstrips_avatar.php` usa `bitstrips_welcome_svg.php` para escrever
-`uploads/<uid>/perfil/welcome_custom.svg` como **SVG vetorial real**: olhos, pálpebras,
-boca, tronco e braços ficam em grupos separados, com cores e estilo lidos do `char_data`.
-Não há PNG embutido — o SVG pisca, respira, balança e acena/fala em tempo real por CSS,
-inclusive quando é incluído inline no rodapé. O PNG do builder continua a ser apenas a
-miniatura. O SVG anterior é copiado para `welcome_custom.bitstrips_prev.svg`; para repor
-o welcome gerado pelo estúdio, basta apagar `welcome_custom.svg` ou usar "Repôr gerado".
+`uploads/<uid>/perfil/welcome_custom.svg` como **SVG vetorial real composto pelos vetores
+do próprio CharBuilder.swf**: crânio, mandíbula, orelhas, nariz, sobrancelhas, cabelo e boca
+vêm das peças exportadas de `head_new.swf` (`assets/bitstrips-parts/*.json`), e os olhos
+usam os frames reais de `DefineSprite_1188_eye_art1`. As cores e a expressão são lidas do
+`char_data`; olhos, pálpebras, boca, tronco e braços ficam em grupos separados. Não há PNG
+embutido — o SVG pisca, respira, balança e acena/fala em tempo real por CSS, inclusive
+quando é incluído inline no rodapé. O PNG do builder continua a ser apenas a miniatura.
+O SVG anterior é copiado para `welcome_custom.bitstrips_prev.svg`; para repor o welcome
+gerado pelo estúdio, basta apagar `welcome_custom.svg` ou usar "Repôr gerado".
 
 O `CharBuilder.swf` local foi reconstruído com `build_char_bridge.py`, que combina:
 
@@ -97,8 +100,9 @@ A integração dentro do site usa os ficheiros locais do rede-social-dev
 (`views/pages/bitstrips-builder.php`, `assets/estilos/bitstrips-builder.css` e
 `api/bitstrips_avatar.php`, `bitstrips_welcome_svg.php`): a view já não cria card/canvas
 próprio nem padding extra — o player ocupa diretamente todo o `.center` — e o `char_id`,
-o cache-bust do SWF e o género do perfil foram alinhados com o launcher. Esses ficheiros
-pertencem ao site local e não são publicados aqui.
+o cache-bust do SWF e o género do perfil foram alinhados com o launcher. A altura do player
+vem de `--player-ratio`, preenchido em `loadedmetadata`, sem `height:100%` inline nem
+`100dvh` forçado. Esses ficheiros pertencem ao site local e não são publicados aqui.
 
 O original imediatamente anterior ficou em `Builds/CharBuilder.swf.pre_bridge.bak`.
 Para reconstruir novamente (assets locais, Java/FFDec necessários):
