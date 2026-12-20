@@ -79,13 +79,16 @@ O save agora usa `user_id` da sessão como fallback quando `head_id` é
 `/character/<id>/`). O SWF avisa a página via `ExternalInterface.call("bitstrips_avatar_saved", id)`;
 o launcher mostra a confirmação e o `builder.php` atualiza a miniatura do perfil.
 Ao guardar, `bitstrips_avatar.php` usa `bitstrips_welcome_svg.php` para escrever
-`uploads/<uid>/perfil/welcome_custom.svg` como **SVG vetorial real composto pelos vetores
-do próprio CharBuilder.swf**: crânio, mandíbula, orelhas, nariz, sobrancelhas, cabelo e boca
-vêm das peças exportadas de `head_new.swf` (`assets/bitstrips-parts/*.json`), e os olhos
-usam os frames reais de `DefineSprite_1188_eye_art1`. As cores e a expressão são lidas do
-`char_data`; olhos, pálpebras, boca, tronco e braços ficam em grupos separados. Não há PNG
-embutido — o SVG pisca, respira, balança e acena/fala em tempo real por CSS, inclusive
-quando é incluído inline no rodapé. O PNG do builder continua a ser apenas a miniatura.
+`uploads/<uid>/perfil/welcome_custom.svg` como **SVG vetorial real composto diretamente
+dos SVGs crus exportados pelo FFDec do `head_new.swf`**
+(`assets/bitstrips-native/head_new_sprites_svg/DefineSprite_<cid>_<artId>/<frame>.svg`).
+Cada peça (crânio, mandíbula, orelhas, nariz, sobrancelhas, cabelo, olhos e boca) mantém os
+paths originais e a `matrix` de placement do sprite; a ordem de camadas vem de
+`PieceData.fvl[].l` e o espelhamento das peças `_R` de `PieceData.ps[].f = -1`. As cores e
+a expressão são lidas do `char_data`; olhos, pálpebras, boca, tronco e braços ficam em
+grupos separados. Não há PNG embutido — o SVG pisca, respira, balança e acena/fala em
+tempo real por CSS, inclusive quando é incluído inline no rodapé. O PNG do builder
+continua a ser apenas a miniatura.
 O SVG anterior é copiado para `welcome_custom.bitstrips_prev.svg`; para repor o welcome
 gerado pelo estúdio, basta apagar `welcome_custom.svg` ou usar "Repôr gerado".
 
