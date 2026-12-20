@@ -68,14 +68,21 @@ O launcher em `http://127.0.0.1:876/` deteta a sessão do rede-social-dev com
 os flashvars usados pelo builder integrado: `user_id`, `char_id`, `uid`, `bs_code`,
 `local`, `name`, `sex`, `gender` e `age`. O `head_id` salvo no banco é usado como
 `char_id`, por isso o avatar existente é carregado em vez de criar um personagem novo.
-O builder abre no modo **Easy** por omissão, mas agora o wizard carrega os `brothers`
-a partir do avatar guardado (`bod.load_brothers()`) e desenha o avatar também no Easy.
-O botão interno do SWF continua a permitir alternar para **Advanced**.
+O builder abre no modo **Easy** por omissão: o wizard carrega os `brothers` a partir
+do avatar guardado (`bod.load_brothers()`) e desenha o avatar também no Easy. O género
+é sempre o que vem do perfil (`sex`/`gender` enviados como flashvars); o passo de escolha
+de género é ignorado no Easy e no Advanced, inclusive ao voltar de Advanced para Easy.
+O botão interno do SWF continua a permitir alternar entre os dois modos.
 
-O save no Advanced agora usa `user_id` da sessão como fallback quando `head_id` é
+O save agora usa `user_id` da sessão como fallback quando `head_id` é
 `-1`/vazio e, em modo local, não redireciona para páginas antigas (`/user/`,
 `/character/<id>/`). O SWF avisa a página via `ExternalInterface.call("bitstrips_avatar_saved", id)`;
 o launcher mostra a confirmação e o `builder.php` atualiza a miniatura do perfil.
+Ao guardar, `bitstrips_avatar.php` também escreve
+`uploads/<uid>/perfil/welcome_custom.svg` com o avatar do builder embutido (data URI PNG),
+substituindo o welcome padrão usado pelo rodapé e por `php/avatar.php?welcome=1`.
+O SVG anterior é copiado para `welcome_custom.bitstrips_prev.svg`; para repor o welcome
+gerado pelo estúdio, basta apagar `welcome_custom.svg` ou usar "Repôr gerado" no site.
 
 O `CharBuilder.swf` local foi reconstruído com `build_char_bridge.py`, que combina:
 
@@ -85,9 +92,11 @@ O `CharBuilder.swf` local foi reconstruído com `build_char_bridge.py`, que comb
 - a correção do save local (notificação em vez de redirect).
 
 A integração dentro do site usa os ficheiros locais do rede-social-dev
-(`views/pages/bitstrips-builder.php` e `assets/estilos/bitstrips-builder.css`):
-o `char_id` do banco, o cache-bust do SWF e a proporção `750/560` foram alinhados
-com o launcher. Esses ficheiros pertencem ao site local e não são publicados aqui.
+(`views/pages/bitstrips-builder.php`, `assets/estilos/bitstrips-builder.css` e
+`api/bitstrips_avatar.php`): a view já não cria card/canvas próprio nem padding extra —
+o player ocupa diretamente todo o `.center` — e o `char_id`, o cache-bust do SWF e o
+género do perfil foram alinhados com o launcher. Esses ficheiros pertencem ao site local
+e não são publicados aqui.
 
 O original imediatamente anterior ficou em `Builds/CharBuilder.swf.pre_bridge.bak`.
 Para reconstruir novamente (assets locais, Java/FFDec necessários):

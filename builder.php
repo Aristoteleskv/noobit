@@ -152,7 +152,7 @@ window.__BITSTRIPS_BUILDER__ = <?= json_encode([
 
       const LOCAL_PACK = "eJzj4mZkTywq4eJmZOQtTi3KTC3mZGQUTUoszkyOz8lMAvEEcyvji0tK09I4GRn5S4tTi+IzU1gYhMGsvMTcVDZun/zkxBxOMJuBEQBr/BZQ";
       const u = new URL('/rede-social-dev/bitstrips/Builds/CharBuilder.swf', window.location.origin);
-      u.searchParams.set('v', '20261220f');
+      u.searchParams.set('v', '20261220g');
       u.searchParams.set('pack', LOCAL_PACK);
       u.searchParams.set('btype', '4');
       u.searchParams.set('user_id', String(uid || 0));
