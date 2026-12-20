@@ -168,6 +168,9 @@ class H(http.server.SimpleHTTPRequestHandler):
                 pass
         raw = urllib.parse.urlsplit(self.path)
         path, qs, low = raw.path, raw.query, (raw.path + "?" + raw.query).lower()
+        if path == "/modern" or path.startswith("/modern/"):
+            self.send_error(404, "Not Found")
+            return
         # Stub AMF minimo para o gateway legado do NetConnection.
         if low.rstrip("?").endswith("/flapjacks/gateway.php") or low == "/flapjacks/gateway.php":
             log(f"POST {path} -> 200 amf-stub ({len(AMF_OK)} bytes)")
@@ -218,6 +221,11 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         raw = urllib.parse.urlsplit(self.path)
         path, qs, low = raw.path, raw.query, (raw.path + "?" + raw.query).lower()
+
+        # Rota /modern/ removida definitivamente (prototipo antigo).
+        if path == "/modern" or path.startswith("/modern/"):
+            self.send_error(404, "Not Found")
+            return
 
         # Painel de log usado pelo README (antes nao existia e dava 404).
         if path == "/__log__":

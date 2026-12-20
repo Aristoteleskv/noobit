@@ -67,5 +67,6 @@ O script usa apenas o JDK e o FFDec locais (Java detectado por `JAVA_HOME`/`PATH
 - **Cache**: HTML e `/__log__` com `no-store`; `.wasm` com cache imutável; JS/CSS/SVG/imagens por 1 dia; SWF/JSON sem cache para acompanhar recompilações locais.
 - **CORS**: a origem permitida é espelhada (nunca `*` junto com cookies repassados ao backend).
 - `index.html`: reescrita de hosts antigos usa `location.origin` (funciona em qualquer porta/host); `letterbox` padronizado; requisições externas restantes aparecem no console e no painel de log.
+- Rota `/modern/` removida definitivamente do servidor (retorna 404; a pasta local não é servida).
 - Scripts de remaster: Java detectado dinamicamente em vez de caminho fixo.
 - Repositório git inicializado; `.gitignore` exclui logs, `__pycache__`, backups e diretórios temporários.
