@@ -1,0 +1,38 @@
+# Logs (crescem rapidamente)
+serve.log
+serve.log.*
+serve.err.log
+serve.out.log
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Assets binarios e extraidos (mantidos apenas localmente)
+cassets.bitstrips.com/
+Builds/
+ruffle/
+tools/
+migration/
+exported_modern/
+modern/
+Character Builder/
+Comic Builder/
+Scene Builder/
+tmp_patch/**/*.svg
+tmp_patch/**/*.as
+tmp_patch/**/*.swf
+
+# Diretorios de trabalho / importacoes temporarias
+tmp_patch/*_work/
+tmp_patch/verify_remaster/
+tmp_patch/becouse_eye_import*/
+tmp_patch/becouse_eye_test*.swf
+
+# Backups gerados pelos scripts de remaster
+*.bak
+
+# IDE / SO
+.idea/
+Thumbs.db
+desktop.ini

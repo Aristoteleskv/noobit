@@ -1,0 +1,71 @@
+﻿# noobit — Bitstrips Assets (launcher local)
+
+> Os assets binários e extraídos (`cassets.bitstrips.com/`, `Builds/`, `ruffle/`, `tools/`, `migration/`, pastas dos builders) **não estão versionados** neste repo. Copie-os da instalação local para usar o launcher.
+
+Esta pasta contém os SWFs originais do Bitstrips e os assets extraídos:
+
+- `Builds/CharBuilder.swf` (Flash 9 / AVM2)
+- `Builds/ComicBuilder.swf` (Flash 10 / AVM2)
+- `Builds/SceneBuilder.swf` (Flash 9 / AVM2)
+- `Character Builder/`, `Comic Builder/`, `Scene Builder/` (assets/símbolos/scripts extraídos, para referência)
+
+## Como executar (funciona com o que tem na pasta)
+
+1. Dê duplo clique em `run.cmd` (ou execute `python serve.py` nesta pasta).
+2. Abra http://127.0.0.1:876/ no navegador.
+3. Use os botões para alternar entre Character / Comic / Scene Builder.
+
+O launcher usa uma cópia local do **Ruffle** (emulador de Flash) em `ruffle/` — **não depende de CDN nem de APIs externas**.
+
+## Limitações (importantes)
+- Estes builders eram apps Flash do Bitstrips que dependiam de serviços online do Bitstrips (APIs/recursos remotos) que já não existem. O launcher não “recria” esses servidores.
+- O que foi feito aqui é: **rodar localmente os SWFs com o que existe na pasta**, sem dependências externas.
+- Ruffle tem boa compatibilidade com AS3, mas não é perfeita; e partes do app que exigiam backend do Bitstrips podem não funcionar (ex.: login, salvar/carregar online, bibliotecas remotas).
+- A pasta `scripts/` contém ActionScript descompilado apenas como referência (não é um projeto web moderno compilável).
+
+## Arquivos adicionados/ajustados
+- `index.html` — launcher local dos SWFs (inclui o `pack` FlashVar local, o rewrite de hosts antigos via `fetch` e `allowScriptAccess` para ExternalInterface).
+- `run.cmd` — servidor HTTP local.
+- `serve.py` — servidor na porta 876, mapeia URLs antigas para `cassets.bitstrips.com/`, fornece fallbacks/stubs locais e registra `serve.log`.
+- `ruffle/` — runtime local do Ruffle.
+
+
+## Por que aparece "No Pack Available" / Loading interno
+
+Os builders carregam pacotes de arte (SWFs) e dados do antigo backend Bitstrips. Este projeto redireciona tudo para o servidor local e usa apenas arquivos de `cassets.bitstrips.com/`, mas pacotes/dados que nao estao nessa pasta nao podem ser recriados. Quando o builder nao recebe o conteudo esperado, dispara internamente "No Pack Available" / Loading.
+
+Para depurar: abra `http://127.0.0.1:876/__log__` (ou `serve.log`) depois de abrir um builder. Linhas `MISSING` mostram os caminhos pedidos que nao existem localmente. Coloque os arquivos correspondentes em `cassets.bitstrips.com/` (ou ajuste `NAME_ALIASES` no `serve.py` para um arquivo local existente equivalente).
+
+## Correção aplicada ao ComicBuilder
+
+O `pack` FlashVar mínimo precisa conter **{ art:{}, series:[] }**. Com apenas `{art:{}}`, o `ComicBuilder` entrava em `drawMe()` e o `ComicAuthor.setData()` lançava `Error #1009` ao acessar `param1.series.length`, ficando em tela preta/Loading. O `LOCAL_PACK` em `index.html` já contém `series` como array vazio.
+
+Também foi habilitado `allowScriptAccess: "always"` no Ruffle (necessário para `ExternalInterface`) e um wrapper local de `window.fetch` reescreve qualquer URL antiga `*.bitstrips.com` para `http://127.0.0.1:876/`, evitando requisições externas (gateway AMF/logger).
+
+Estado verificado: os três builders carregam sem erros de console e sem requisições externas; `ComicBuilder` renderiza a interface localmente.
+
+## Remaster dos assets do Character Builder
+
+O script `remaster_char_assets.py` aplica duas melhorias locais, sem sair do fluxo SWF/Ruffle:
+
+- **Paletas modernas** em `Builds/CharBuilder.swf`: pele, cabelo, olhos, camisa, calça, meia e sapato usam os tokens de cor do projeto moderno (`exported_modern/modern-studio.js`), mantendo as mesmas chaves internas (`ffcc99`, `926715`, ...) para não quebrar o ActionScript antigo.
+- **Traços mais suaves** nos SWFs de arte externos (`head_new.swf`, `bare.swf`, `pants05.swf`, `shirt02.swf`): o preto puro dos contornos foi substituído por tinta marrom escura `#2c2019`, reduzindo o aspecto “Flash 2009” sem alterar o sistema de recolorização dinâmica.
+
+Origem dos/Versões anteriores ficam preservadas como `*.pre_remaster.bak` (inclusive `Builds/CharBuilder.swf.pre_remaster.bak`). Para reverter um arquivo, basta copiar o `.bak` por cima do original.
+
+Para reexecutar apenas quando necessário:
+
+```powershell
+python remaster_char_assets.py
+```
+
+O script usa apenas o JDK e o FFDec locais (Java detectado por `JAVA_HOME`/`PATH`, com fallback para `C:\Tools\jdk-17\bin\java.exe`, e `tools/ffdec/ffdec.jar`).
+
+## Melhorias aplicadas ao launcher/servidor
+
+- `serve.py`: `import base64` corrigido (o stub AMF dava `NameError`); payload AMF centralizado; log com rotação automática em 1 MB (`serve.log.1`); endpoint `/__log__` funcional; `/favicon.ico` servido por `favicon.svg`; backend de auth configurável por `BITSTRIPS_AUTH_BACKEND` e porta por `BITSTRIPS_PORT`.
+- **Cache**: HTML e `/__log__` com `no-store`; `.wasm` com cache imutável; JS/CSS/SVG/imagens por 1 dia; SWF/JSON sem cache para acompanhar recompilações locais.
+- **CORS**: a origem permitida é espelhada (nunca `*` junto com cookies repassados ao backend).
+- `index.html`: reescrita de hosts antigos usa `location.origin` (funciona em qualquer porta/host); `letterbox` padronizado; requisições externas restantes aparecem no console e no painel de log.
+- Scripts de remaster: Java detectado dinamicamente em vez de caminho fixo.
+- Repositório git inicializado; `.gitignore` exclui logs, `__pycache__`, backups e diretórios temporários.

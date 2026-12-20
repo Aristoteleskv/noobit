@@ -1,0 +1,32 @@
+﻿from pathlib import Path
+src = Path(r"C:\Users\Matutadidi A.Kivova\Downloads\POGRAMAS\Bitstrips-Assets\tmp_patch\char_scripts\scripts\com\bitstrips\builder\BodyBuilderWizard.as")
+t = src.read_text(encoding='utf-8')
+old = """      public function set_bod(param1:BodyBuilder) : void
+      {
+         var new_bod:BodyBuilder = param1;
+         bod = new_bod;
+         body = bod.body;
+         head_lib = bod.wiz_head_lib;
+         addChild(head_lib);
+         head_lib.addEventListener(MouseEvent.CLICK,function(param1:Event):void
+         {
+            wizard_stage += 1;
+            c.click_function(wizard_stage);
+         });
+         head_lib.visible = false;
+         hair_c = new hair_colour();
+         BSConstants.tf_fix(hair_c.hair_txt);
+         hair_c.hair_txt.text = _(\"HAIR COLOR\");
+         addChild(hair_c);
+         hair_c.x = 250;
+         hair_c.y = 485;
+         hair_colour_setup(hair_c);
+         clothes_c = new clothes_colour();
+         addChild(clothes_c);
+         clothes_colour_setup(clothes_c);
+         clothes_c.x = 70;
+         clothes_c.y = 475;
+      }"""
+idx = t.find('public function set_bod(param1:BodyBuilder) : void')
+print('idx', idx)
+print(old in t)

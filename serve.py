@@ -1,0 +1,268 @@
+import base64
+import http.server
+import socketserver
+import os
+import urllib.parse
+import urllib.request
+import urllib.error
+from pathlib import Path
+
+PORT = int(os.environ.get("BITSTRIPS_PORT", "876"))
+ROOT = Path(__file__).resolve().parent
+LOG = ROOT / "serve.log"
+LOG_MAX_BYTES = 1_000_000
+FAVICON = ROOT / "favicon.svg"
+
+# Resposta AMF minima para o gateway legado do NetConnection.
+AMF_OK = base64.b64decode("AAAAAAABAAsvMS9vblJlc3VsdAAALzEAAAAEAQU=")
+
+# Backend de autenticacao: configuravel por ambiente (XAMPP e o default local).
+AUTH_BASES = [b.strip().rstrip("/") for b in os.environ.get(
+    "BITSTRIPS_AUTH_BACKEND",
+    "http://127.0.0.1:8081/rede-social-dev/api,http://localhost:8081/rede-social-dev/api",
+).split(",") if b.strip()]
+AUTH_UNAVAILABLE_LOGGED = set()
+
+
+def _rotate_log():
+    try:
+        if LOG.exists() and LOG.stat().st_size >= LOG_MAX_BYTES:
+            backup = LOG.with_name(LOG.name + ".1")
+            backup.unlink(missing_ok=True)
+            LOG.rename(backup)
+    except Exception:
+        pass
+
+
+def log(msg):
+    try:
+        _rotate_log()
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(msg + "\n")
+    except Exception:
+        pass
+    print(msg, flush=True)
+
+
+def _cache_control(path):
+    p = (path or "").split("?", 1)[0].lower()
+    if p.endswith("/__log__") or p.endswith(".html") or p in ("/", ""):
+        return "no-store, no-cache, must-revalidate, max-age=0"
+    if p.endswith(".wasm"):
+        return "public, max-age=31536000, immutable"
+    if p.endswith((".js", ".css", ".svg", ".ico", ".png", ".jpg", ".jpeg", ".gif", ".webp")):
+        return "public, max-age=86400"
+    if p.endswith((".swf", ".dat", ".zlib", ".json")):
+        return "no-cache"
+    return "no-store, no-cache, must-revalidate, max-age=0"
+
+
+class H(http.server.SimpleHTTPRequestHandler):
+    def _allow_origin(self):
+        # Nunca combinar CORS curinga com credenciais/cookies repassados ao backend.
+        origin = self.headers.get("Origin")
+        allowed = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
+        return origin if origin in allowed else f"http://127.0.0.1:{PORT}"
+
+    def end_headers(self):
+        self.send_header("Access-Control-Allow-Origin", self._allow_origin())
+        self.send_header("Access-Control-Allow-Credentials", "true")
+        self.send_header("Vary", "Origin")
+        cc = _cache_control(getattr(self, "path", ""))
+        self.send_header("Cache-Control", cc)
+        if cc.startswith("no-store"):
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Expires", "0")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Accept, Cookie, X-Requested-With")
+        self.end_headers()
+
+    def _send(self, status, payload: bytes, ctype="application/octet-stream", extra_headers=None):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(payload)))
+        if extra_headers:
+            for k, v in extra_headers:
+                try:
+                    self.send_header(k, v)
+                except Exception:
+                    pass
+        self.end_headers()
+        try:
+            self.wfile.write(payload)
+        except Exception:
+            pass
+
+    def _proxy_rede_social_auth(self, path: str, qs: str, body: bytes):
+        # Ponte local SWF -> backend de autenticacao/avatar.
+        target = "bitstrips_avatar.php" if "bitstrips_avatar" in (path or "").lower() else "bitstrips_auth.php"
+        q = urllib.parse.parse_qs(qs, keep_blank_values=True)
+        form = {}
+        for k, v in q.items():
+            if v:
+                form[k] = v[-1]
+        try:
+            bq = urllib.parse.parse_qs(body.decode("utf-8", errors="ignore"), keep_blank_values=True)
+            for k, v in bq.items():
+                if v:
+                    form[k] = v[-1]
+        except Exception:
+            pass
+        low = (path + "?" + qs).lower()
+        action = (form.get("action") or "").strip().lower()
+        if not action:
+            if "username_check" in low:
+                action = "username_check"
+            elif "email_check" in low:
+                action = "email_check"
+            elif "register" in low or "new_user" in low or "signup" in low:
+                action = "register"
+            elif "login" in low:
+                action = "login"
+            elif "status" in low or "whoami" in low:
+                action = "status"
+            elif "save" in low:
+                action = "save"
+            elif "load" in low or "get" in low:
+                action = "load"
+        form["action"] = action
+        form.setdefault("format", "json")
+        data = urllib.parse.urlencode(form).encode("utf-8")
+        cookie = self.headers.get("Cookie")
+        for base in AUTH_BASES:
+            try:
+                url = f"{base}/{target}?" + urllib.parse.urlencode({"action": action, "format": "json"})
+                req = urllib.request.Request(url, data=data, method="POST")
+                req.add_header("Content-Type", "application/x-www-form-urlencoded")
+                req.add_header("Accept", "application/json")
+                if cookie:
+                    req.add_header("Cookie", cookie)
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    payload = r.read()
+                    ctype = r.headers.get("Content-Type", "application/json; charset=utf-8")
+                    cookies = []
+                    try:
+                        cookies = r.headers.get_all("Set-Cookie") or []
+                    except Exception:
+                        sc = r.headers.get("Set-Cookie")
+                        if sc:
+                            cookies = [sc]
+                    return (r.status or 200, payload, ctype, cookies)
+            except Exception as e:
+                if base not in AUTH_UNAVAILABLE_LOGGED:
+                    log(f"AUTH backend indisponivel {base}: {e}")
+                    AUTH_UNAVAILABLE_LOGGED.add(base)
+        return None
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0") or "0")
+        body = b""
+        if length > 0:
+            try:
+                body = self.rfile.read(length)
+            except Exception:
+                pass
+        raw = urllib.parse.urlsplit(self.path)
+        path, qs, low = raw.path, raw.query, (raw.path + "?" + raw.query).lower()
+        # Stub AMF minimo para o gateway legado do NetConnection.
+        if low.rstrip("?").endswith("/flapjacks/gateway.php") or low == "/flapjacks/gateway.php":
+            log(f"POST {path} -> 200 amf-stub ({len(AMF_OK)} bytes)")
+            self._send(200, AMF_OK, "application/x-amf")
+            return
+        if ("/rede-social-dev/api/bitstrips_" in low or "/api/bitstrips_" in low
+                or "bitstrips_auth" in low or "bitstrips_avatar" in low
+                or any(k in low for k in ("login", "register", "signup", "username_check", "email_check"))):
+            prox = self._proxy_rede_social_auth(path, qs, body)
+            if prox is not None:
+                status, payload, ctype, cookies = prox
+                log(f"POST {path}?{qs} ({len(body)} bytes) -> {status} auth-bridge ({len(payload)} bytes)")
+                self._send(status, payload, ctype, [("Set-Cookie", c) for c in cookies])
+                return
+        if "email_check" in low:
+            resp = b"0"
+        elif any(k in low for k in ("get_friends", "get_chars", "get_stuff", "get_class_lib", "list")):
+            resp = b"[]"
+        elif any(k in low for k in ("get_bio", "get_user", "whoami")):
+            resp = b"{}"
+        elif any(k in low for k in ("save", "upload", "send_char", "send")):
+            resp = b"1"
+        else:
+            resp = b"0"
+        log(f"POST {path}?{qs} ({len(body)} bytes) -> 200 stub ({len(resp)} bytes)")
+        self._send(200, resp, "text/plain; charset=utf-8")
+
+    def _rewrite_apache_path(self, path: str) -> str:
+        # Caminhos do Apache (/rede-social-dev/bitstrips/...) -> raiz local.
+        p = path
+        prefixes = ["/rede-social-dev/bitstrips/", "/bitstrips/"]
+        for pref in prefixes:
+            if p.lower().startswith(pref.lower()):
+                p2 = "/" + p[len(pref):]
+                return p2 if p2 != "/" else "/"
+        # Caminhos legados com zzz... -> cassets.bitstrips.com.
+        low = p.lower()
+        if low.startswith("/zz") or "zzzz" in low:
+            idx = low.find("/art/")
+            if idx != -1:
+                return "/cassets.bitstrips.com" + p[idx:]
+            import re as _re
+            m = _re.match(r"^/z+(/.*)$", p, _re.IGNORECASE)
+            if m:
+                return "/cassets.bitstrips.com" + m.group(1)
+        return path
+
+    def do_GET(self):
+        raw = urllib.parse.urlsplit(self.path)
+        path, qs, low = raw.path, raw.query, (raw.path + "?" + raw.query).lower()
+
+        # Painel de log usado pelo README (antes nao existia e dava 404).
+        if path == "/__log__":
+            try:
+                payload = LOG.read_bytes() if LOG.exists() else b""
+            except Exception:
+                payload = b""
+            self._send(200, payload, "text/plain; charset=utf-8")
+            return
+
+        # Favicon local: elimina os 404 repetidos de /favicon.ico.
+        if path in ("/favicon.ico", "/favicon.svg"):
+            try:
+                payload = FAVICON.read_bytes()
+            except Exception:
+                payload = b""
+            self._send(200, payload, "image/svg+xml")
+            return
+
+        if "/rede-social-dev/api/bitstrips_" in low or ("/api/bitstrips_" in low and "action=" in low):
+            prox = self._proxy_rede_social_auth(path, qs, b"")
+            if prox is not None:
+                status, payload, ctype, cookies = prox
+                log(f"GET {path}?{qs} -> {status} auth-bridge ({len(payload)} bytes)")
+                self._send(status, payload, ctype, [("Set-Cookie", c) for c in cookies])
+                return
+        if low.rstrip("?").endswith("/flapjacks/gateway.php") or low == "/flapjacks/gateway.php":
+            log(f"GET {path} -> 200 amf-stub ({len(AMF_OK)} bytes)")
+            self._send(200, AMF_OK, "application/x-amf")
+            return
+        rewritten = self._rewrite_apache_path(path)
+        if rewritten != path:
+            self.path = rewritten + (("?" + qs) if qs else "")
+            log(f"GET {path} -> REWRITE {self.path}")
+        return super().do_GET()
+
+
+os.chdir(ROOT)
+
+
+class ThreadingHTTPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+log(f"Serving Bitstrips local on http://127.0.0.1:{PORT}/ (root={ROOT})")
+with ThreadingHTTPServer(("127.0.0.1", PORT), H) as httpd:
+    httpd.serve_forever()
