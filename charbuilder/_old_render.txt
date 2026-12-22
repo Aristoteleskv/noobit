@@ -1,0 +1,84 @@
+async function renderAvatar(silent=false){
+  avatarMount.innerHTML = '';
+  const skin = state.skinColor;
+  const hair = state.hairColor;
+  const line = state.lineColor;
+  const shirt = state.shirtColor;
+  const pants = state.pantsColor;
+
+  // Composition order mirrors Head.as: hair_back, ears, cranium/jaw, face,
+  // eyes/mouth, facial hair, front hair, details, glasses/hat.
+  const layers = [
+    ['hair_back', hair,  {x:0,y:8}],
+    ['ear_R',     skin,  {x:82,y:62}],
+    ['ear_L',     skin,  {x:-82,y:62}],
+    ['cranium',   skin,  {x:0,y:18}],
+    ['jaw',       skin,  {x:0,y:60}],
+    ['forehead',  skin,  {x:0,y:20}],
+    ['cheek_R',   skin,  {x:32,y:70}],
+    ['cheek_L',   skin,  {x:-32,y:70}],
+    ['chin',      skin,  {x:0,y:100}],
+    ['nose',      skin,  {x:0,y:88}],
+    ['mouth',     line,  {x:0,y:112}],
+    ['eye_R',     '#fffffe',{x:38,y:70}],
+    ['eye_L',     '#fffffe',{x:-38,y:70}],
+    ['pupil_R',   state.pupilColor,{x:38,y:74}],
+    ['pupil_L',   state.pupilColor,{x:-38,y:74}],
+    ['eyelid_R',  skin,  {x:38,y:68}],
+    ['eyelid_L',  skin,  {x:-38,y:68}],
+    ['eyelash_R', line,  {x:38,y:62}],
+    ['eyelash_L', line,  {x:-38,y:62}],
+    ['brow_R',    state.browColor,{x:38,y:52}],
+    ['brow_L',    state.browColor,{x:-38,y:52}],
+    ['beard',     hair,  {x:0,y:95}],
+    ['goatee',    hair,  {x:0,y:105}],
+    ['moustache', hair,  {x:0,y:98}],
+    ['hair_front',hair,  {x:0,y:0}],
+    ['detail_L',  line,  {x:-60,y:70}],
+    ['detail_T',  line,  {x:0,y:-10}],
+    ['glasses',   state.pupilColor,{x:0,y:70}],
+    ['hat',       hair,  {x:0,y:-22}],
+  ];
+
+  const root = document.createElement('div');
+  root.style.position='absolute'; root.style.inset='0';
+  avatarMount.appendChild(root);
+
+  // simple body silhouette behind/under head so preview feels like builder result
+  root.appendChild(makeBodyPreview(shirt, pants, skin));
+
+  let count = 0;
+  const ART_SCALE = 1.25, CX = 150, CY = 18;
+  for(const [base, color, tr] of layers){
+    const url = frameForResolved(base);
+    if(!url) continue;
+    try{
+      const raw = await loadText(url);
+      const meta = svgMeta(raw);
+      const svg = normalizeSvg(colorizeSvg(raw, color));
+      const wrap = document.createElement('div');
+      wrap.className='layer';
+      wrap.dataset.layer = base;
+      wrap.style.position='absolute';
+      wrap.style.width = (meta.w * ART_SCALE) + 'px';
+      wrap.style.height = (meta.h * ART_SCALE) + 'px';
+      wrap.style.left = (CX + tr.x - meta.tx * ART_SCALE) + 'px';
+      wrap.style.top = (CY + tr.y - meta.ty * ART_SCALE) + 'px';
+      wrap.style.transformOrigin = '50% 50%';
+      wrap.innerHTML = svg;
+      // basic flip for R pieces if only L art exists
+      if((base.endsWith('_R') || base==='detail_R') && !resolveArt(base) && resolveArt(base.replace('_R','_L'))){
+        wrap.style.transform = 'scaleX(-1)';
+      }
+      root.appendChild(wrap);
+      count++;
+    } catch(e) {
+      // missing asset is non-fatal; keep rendering others
+      console.warn('layer', base, e.message);
+    }
+  }
+
+  syncJson();
+  if(!silent) setStatus(`Renderizado (${count} camadas). Assets originais SVG do head_new.swf | modo ${mode.toUpperCase()}.`);
+}
+

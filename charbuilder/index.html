@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CharBuilder (HTML5) - Bitstrips</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div>
+        <div class="title">CHARACTER BUILDER <span class="badge">HTML5 + JS (assets originais)</span></div>
+        <div class="subtitle">Porta fiel do CharBuilder.swf: layout/UI original + comportamento (peças, cores, salvar/carregar).</div>
+      </div>
+      <div class="topbar-actions">
+        <a class="linkbtn" href="../index.html">Abrir SWF original (Ruffle)</a>
+        <button id="btnCompare" class="linkbtn" type="button">Comparar original</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <div class="builder-shell" id="builderShell">
+        <!-- Original UI backdrop (extracted from SWF) -->
+        <img id="uiBackdrop" class="ui-backdrop" src="./assets/ui/325_builderUI_builderUI/1.png" alt="Original builder UI" draggable="false">
+        <img id="wizBackdrop" class="ui-backdrop wizard-only" src="./assets/ui/132_wizardUI_wizardUI/1.png" alt="Original wizard UI" draggable="false">
+
+        <!-- Stage / avatar preview (positioned to match SWF body area) -->
+        <div class="avatar-stage" id="avatarStage">
+          <div class="avatar-bg"></div>
+          <div id="avatarMount" class="avatar-mount" aria-label="Avatar preview"></div>
+          <div class="stage-label" id="stageLabel">EASY / WIZARD</div>
+        </div>
+
+        <!-- Wizard overlay controls -->
+        <div class="overlay wizard-only" id="wizardOverlay">
+          <div class="wiz-title" id="wizTitle">GENDER</div>
+          <div class="wiz-steps" id="wizSteps"></div>
+          <div class="wiz-options" id="wizOptions"></div>
+          <div class="wiz-bottom">
+            <div class="wiz-colors" id="wizColors"></div>
+            <div class="wiz-nav">
+              <button class="swf-btn" id="wizBack" type="button">Back</button>
+              <button class="swf-btn primary" id="wizNext" type="button">Next</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Advanced overlay controls (positioned over builderUI) -->
+        <div class="overlay advanced-only" id="advancedOverlay">
+          <!-- hb_0..hb_11 / bd_0..bd_11: 53x35 px @ x=9.7+61.5*i, y=130.1 (twips/20) -->
+          <div class="cat-strip" id="catStrip"></div>
+          <div class="adv-left">
+            <div class="name-row">
+              <label for="charName">Name</label>
+              <input id="charName" type="text" value="Name" maxlength="40">
+            </div>
+            <div class="panel-title">FACE / BODY</div>
+            <div class="mode-tabs">
+              <button class="swf-btn small active" id="tabFace" type="button">FACE</button>
+              <button class="swf-btn small" id="tabBody" type="button">BODY</button>
+              <button class="swf-btn small" id="tabEasy" type="button">EASY</button>
+            </div>
+
+            <div id="facePanel" class="panel">
+              <div class="field"><label>Head shape</label><select id="sel_cranium"></select></div>
+              <div class="field"><label>Jaw</label><select id="sel_jaw"></select></div>
+              <div class="field"><label>Eyes</label><select id="sel_eye"></select></div>
+              <div class="field"><label>Pupils</label><select id="sel_pupil"></select></div>
+              <div class="field"><label>Eyelids</label><select id="sel_eyelid"></select></div>
+              <div class="field"><label>Eyelashes</label><select id="sel_eyelash"></select></div>
+              <div class="field"><label>Eyebrows</label><select id="sel_brow"></select></div>
+              <div class="field"><label>Nose</label><select id="sel_nose"></select></div>
+              <div class="field"><label>Mouth</label><select id="sel_mouth"></select></div>
+              <div class="field"><label>Hair front</label><select id="sel_hair_front"></select></div>
+              <div class="field"><label>Hair back</label><select id="sel_hair_back"></select></div>
+              <div class="field"><label>Beard</label><select id="sel_beard"></select></div>
+              <div class="field"><label>Goatee</label><select id="sel_goatee"></select></div>
+              <div class="field"><label>Moustache</label><select id="sel_moustache"></select></div>
+              <div class="field"><label>Glasses</label><select id="sel_glasses"></select></div>
+              <div class="field"><label>Hat</label><select id="sel_hat"></select></div>
+              <div class="field"><label>Ear</label><select id="sel_ear"></select></div>
+              <div class="field"><label>Cheek</label><select id="sel_cheek"></select></div>
+              <div class="field"><label>Forehead</label><select id="sel_forehead"></select></div>
+              <div class="field"><label>Detail L</label><select id="sel_detail_L"></select></div>
+              <div class="field"><label>Detail T</label><select id="sel_detail_T"></select></div>
+              <div class="field"><label>Detail E</label><select id="sel_detail_E"></select></div>
+              <div class="field"><label>Chin</label><select id="sel_chin"></select></div>
+            </div>
+
+            <div id="bodyPanel" class="panel hidden">
+              <div class="field"><label>Sex</label><select id="sel_sex"><option value="1">Male</option><option value="2">Female</option></select></div>
+              <div class="field"><label>Build</label><select id="sel_build"><option value="0">Slim</option><option value="1">Regular</option><option value="2">Athletic</option><option value="3">Heavy</option></select></div>
+              <div class="field"><label>Height</label><select id="sel_height"><option value="0">Short</option><option value="1">Medium</option><option value="2">Tall</option></select></div>
+              <div class="field"><label>Shirt</label><select id="sel_shirt"><option value="shirt01">shirt01</option><option value="shirt02" selected>shirt02</option><option value="shirt03">shirt03</option></select></div>
+              <div class="field"><label>Pants</label><select id="sel_pants"><option value="pants02">pants02</option><option value="pants03">pants03</option><option value="pants05" selected>pants05</option><option value="pants06">pants06</option></select></div>
+              <p class="small-note">Corpo/roupas: estado e save compatíveis; render do corpo usa composição simplificada (head original SVG + preview corporal). Assets originais do corpo estão em <code>migration/charbuilder/assets/bare_shapes</code>.</p>
+            </div>
+          </div>
+
+          <div class="adv-right">
+            <div class="colors-panel">
+              <div class="panel-title">Colours</div>
+              <div class="color-row"><label>Skin</label><div id="sw_skin" class="swatches"></div><input id="color_skin" type="color" value="#ffcc99"></div>
+              <div class="color-row"><label>Hair</label><div id="sw_hair" class="swatches"></div><input id="color_hair" type="color" value="#926715"></div>
+              <div class="color-row"><label>Brows</label><div id="sw_brow" class="swatches"></div><input id="color_brow" type="color" value="#4f453e"></div>
+              <div class="color-row"><label>Eyes</label><div id="sw_pupil" class="swatches"></div><input id="color_pupil" type="color" value="#36a7e9"></div>
+              <div class="color-row"><label>Shirt</label><div id="sw_shirt" class="swatches"></div><input id="color_shirt" type="color" value="#fffffe"></div>
+              <div class="color-row"><label>Pants</label><div id="sw_pants" class="swatches"></div><input id="color_pants" type="color" value="#f5f5f5"></div>
+            </div>
+
+            <div class="expr-panel">
+              <div class="panel-title">Expression / Preview</div>
+              <div class="field"><label>Expression</label><input id="exprFrame" type="range" min="1" max="8" value="1"><span id="exprVal" class="small-note">1</span></div>
+              <div class="field"><label>Auto blink</label><input id="autoBlink" type="checkbox" checked></div>
+              <div class="btn-row">
+                <button class="swf-btn" id="btnBlink" type="button">Blink</button>
+                <button class="swf-btn" id="btnRandom" type="button">Random</button>
+                <button class="swf-btn" id="btnReset" type="button">Reset</button>
+              </div>
+            </div>
+
+            <div class="save-panel">
+              <button class="swf-btn primary big" id="btnSave" type="button">SAVE</button>
+              <button class="swf-btn" id="btnExportJson" type="button">Export JSON</button>
+              <button class="swf-btn" id="btnLoadJson" type="button">Load JSON</button>
+              <input id="fileJson" type="file" accept="application/json" hidden>
+            </div>
+            <div id="status" class="status">A carregar assets originais...</div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side">
+        <div class="side-card">
+          <h3>Original (referência)</h3>
+          <p class="small-note">O SWF original roda no Ruffle. Esta versão HTML5 usa assets extraídos do SWF original (sprites/shapes/UI).</p>
+          <div class="compare-box">
+            <iframe id="swfFrame" title="Original SWF" src="about:blank" loading="lazy"></iframe>
+          </div>
+          <div class="btn-row">
+            <button class="swf-btn small" id="btnLoadSwf" type="button">Carregar SWF</button>
+            <button class="swf-btn small" id="btnHideSwf" type="button">Ocultar</button>
+          </div>
+        </div>
+        <div class="side-card">
+          <h3>Estado / Save (charData)</h3>
+          <pre id="jsonOut" class="json-out">{}</pre>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
