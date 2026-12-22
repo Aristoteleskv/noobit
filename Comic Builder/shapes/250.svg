@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg height="9.5px" width="9.5px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9.5 9.5">
+  <g transform="matrix(1.0, 0.0, 0.0, 1.0, 4.75, 4.75)">
+    <path d="M4.0 4.0 L0.0 0.0 -4.0 4.0 M-4.0 -4.0 L0.0 0.0 4.0 -4.0" fill="none" stroke="#000000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/>
+  </g>
+</svg>
