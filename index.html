@@ -6,53 +6,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>Bitstrips Builder</title>
+  <title>Bitstrips Studio</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-  <style>
-    html, body { margin: 0; height: 100%; background: #f2f2f2; overflow: hidden; }
-    #player-wrap { position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: center; background: #f2f2f2; overflow: auto; }
-    #player, #container {
-      width: 100%;
-      height: 100%;
-      max-width: 100%;
-      max-height: 100%;
-      background: #f2f2f2;
-      display: block;
-    }
-    /* Responsividade do canvas Ruffle (canvas nativo 606x485) */
-    #player > ruffle-player,
-    #player > ruffle-embed,
-    #container > ruffle-player,
-    #container > ruffle-embed,
-    ruffle-player {
-      width: min(100%, calc(100dvh * 606 / 485)) !important;
-      height: auto !important;
-      max-width: 100%;
-      max-height: 100dvh;
-      aspect-ratio: 606 / 485;
-      display: block;
-      margin: 0 auto;
-      background: #f2f2f2;
-    }
-    #player canvas, #container canvas, ruffle-player canvas {
-      width: 100% !important;
-      height: 100% !important;
-      max-width: 100%;
-      display: block;
-    }
-    @media (max-width: 700px) {
-      #player > ruffle-player,
-      #player > ruffle-embed,
-      #container > ruffle-player,
-      #container > ruffle-embed,
-      ruffle-player {
-        width: 100% !important;
-        max-height: calc(100dvh - 8px);
-      }
-    }
-    #status { display: none; position: fixed; left: 12px; bottom: 12px; padding: 8px 10px; font: 12px Arial, sans-serif; color: #444; background: rgba(255,255,255,.92); border: 1px solid #ddd; border-radius: 6px; max-width: min(560px, calc(100vw - 24px)); z-index: 10; }
-    #status.show { display: block; }
-  </style>
+  <link rel="stylesheet" href="studio/studio.css?v=20261222h" />
   <script>
     // Rewrites any old Bitstrips host to this local server before Ruffle uses fetch.
     (function () {
@@ -71,7 +27,7 @@
         if (!url || !/^https?:\/\//i.test(url) || url.indexOf(ORIGIN) === 0) return;
         if (window.__externalRequests.indexOf(url) !== -1) return;
         window.__externalRequests.push(url);
-        console.warn("[net] requisi??o externa detectada:", url);
+        console.warn("[net] requisição externa detectada:", url);
       }
       window.fetch = function (input, init) {
         let next = input;
@@ -93,216 +49,422 @@
     })();
 
     window.leave_block = function () { console.log("[EI] leave_block"); };
+    window.clear_leave_block = function () { console.log("[EI] clear_leave_block"); };
     window.enter_block = function () { console.log("[EI] enter_block"); };
+    window.avatar_update = function (id) { console.log("[EI] avatar_update", id); };
 
     window.RufflePlayer = window.RufflePlayer || {};
     window.RufflePlayer.config = {
       autoplay: "on",
       unmuteOverlay: "hidden",
-      backgroundColor: "#f2f2f2",
-      letterbox: "on",
+      backgroundColor: "#eef2f6",
+      letterbox: "off",
       warnOnUnsupportedContent: false,
-      logLevel: "error",
+      logLevel: new URLSearchParams(location.search).get("debug") === "1" ? "warn" : "error",
       showSwfDownload: false,
       splashScreen: false,
       preloader: false,
       allowNetworking: "all",
-      allowScriptAccess: "always"
+      allowScriptAccess: true
     };
   </script>
-  <script src="ruffle/ruffle.js"></script>
 </head>
 <body>
-  <div id="player-wrap"><div id="player"></div></div>
+  <div id="studioShell" class="studio-shell">
+    <header class="st-header">
+      <div class="st-brand">
+        <span class="st-logo-badge" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M9 14c.8.9 1.8 1.3 3 1.3s2.2-.4 3-1.3"/><circle cx="9.2" cy="10.2" r=".8" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.2" r=".8" fill="currentColor" stroke="none"/></svg>
+        </span>
+        <span id="stTitleText" class="st-title">Bitstrips Studio</span>
+        <input id="stNameInput" class="st-name-input" type="text" maxlength="40" value="Avatar" />
+      </div>
+      <div class="st-actions">
+        <label class="st-lang-wrap" title="Idioma / Language">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.8 12h16.4"/><path d="M12 3.5c2.4 2.5 3.7 5.3 3.7 8.5s-1.3 6-3.7 8.5c-2.4-2.5-3.7-5.3-3.7-8.5s1.3-6 3.7-8.5z"/></svg>
+          <select id="stLangSelect" class="st-lang-select" aria-label="Language">
+            <option value="pt">PT</option>
+            <option value="en">EN</option>
+            <option value="es">ES</option>
+            <option value="fr">FR</option>
+          </select>
+        </label>
+        <button id="stBtnRandom" class="st-btn" type="button"></button>
+        <button id="stBtnZoom" class="st-btn" type="button"></button>
+        <button id="stBtnSwf" class="st-btn" type="button"></button>
+        <button id="stBtnSave" class="st-btn is-primary" type="button"></button>
+      </div>
+    </header>
+
+    <main class="st-main">
+      <section class="st-stage-col">
+        <div id="stStageViewport" class="st-stage-viewport"></div>
+        <div id="stStageBar" class="st-stage-bar"></div>
+      </section>
+      <section class="st-editor-col">
+        <nav id="stCatRail" class="st-cat-rail" aria-label="Categories"></nav>
+        <div id="stOptionsScroll" class="st-options-scroll"></div>
+        <div id="stColorDock" class="st-color-dock"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="swfShell">
+    <div id="stComicTopBar" class="st-comic-topbar" hidden>
+      <div class="st-comic-left">
+        <button id="stComicBackBtn" class="st-comic-close" type="button" title="Voltar ao Avatar" aria-label="Voltar ao Avatar">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+        <span id="stComicTitle" class="st-comic-title">Estúdio de Banda Desenhada</span>
+      </div>
+      <div class="st-comic-right">
+        <label class="st-comic-lang" title="Idioma / Language">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.8 12h16.4"/><path d="M12 3.5c2.4 2.5 3.7 5.3 3.7 8.5s-1.3 6-3.7 8.5c-2.4-2.5-3.7-5.3-3.7-8.5s1.3-6 3.7-8.5z"/></svg>
+          <select id="stComicLangSelect" aria-label="Idioma da Banda Desenhada">
+            <option value="pt">PT</option>
+            <option value="en">EN</option>
+            <option value="es">ES</option>
+            <option value="fr">FR</option>
+          </select>
+        </label>
+        <span id="stComicPill" class="st-comic-pill">Banda Desenhada</span>
+      </div>
+    </div>
+    <div id="player-wrap"><div class="st-swf-card"><div id="player"></div></div></div>
+  </div>
+
   <div id="status" aria-live="polite"></div>
 
+  <script src="studio/i18n.js?v=20261222h"></script>
+  <script src="studio/svg-icons.js?v=20261222h"></script>
+  <script src="studio/avatar-renderer.js?v=20261222h"></script>
+  <script src="studio/studio.js?v=20261222h"></script>
   <script>
-    const LOCAL_PACK = "eJzj4mZkTywq4eJmZOQtTi3KTC3mZGQUTUoszkyOz8lMAvEEcyvji0tK09I4GRn5S4tTi+IzU1gYhMGsvMTcVDZun/zkxBxOMJuBEQBr/BZQ";
-    const COMIC_PACK = JSON.stringify({art:{},series:[{series_id:1,name:"My Comics",count:0}],name:"Local"});
-    const statusEl = document.getElementById('status');
-    const container = document.getElementById('player');
-    let currentSwf = 'Builds/CharBuilder.swf';
-    let player = null;
-    let currentUser = null;
+    (function () {
+      const LOCAL_PACK = "eJzj4mZkTywq4eJmZOQtTi3KTC3mZGQUTUoszkyOz8lMAvEEcyvji0tK09I4GRn5S4tTi+IzU1gYhMGsvMTcVDZun/zkxBxOMJuBEQBr/BZQ";
+      const COMIC_PACK = JSON.stringify({ art: {}, series: [{ series_id: 1, name: "My Comics", count: 0 }], name: "Local" });
+      const statusEl = document.getElementById('status');
+      const container = document.getElementById('player');
+      const studioShell = document.getElementById('studioShell');
+      const swfShell = document.getElementById('swfShell');
+      const stBtnBackStudio = document.getElementById('stBtnBackStudio');
+      const stSwfTitle = document.getElementById('stSwfTitle');
+      const stSwfChar = document.getElementById('stSwfChar');
+      const stSwfComic = document.getElementById('stSwfComic');
+      const stSwfLangIcon = document.getElementById('stSwfLangIcon');
+      const stSwfLangSelect = document.getElementById('stSwfLangSelect');
+      const stBtnSwfReload = document.getElementById('stBtnSwfReload');
+      const stBtnSwfFs = document.getElementById('stBtnSwfFs');
+      const stComicTopBar = document.getElementById('stComicTopBar');
+      const stComicBackBtn = document.getElementById('stComicBackBtn');
+      const stComicTitle = document.getElementById('stComicTitle');
+      const stComicPill = document.getElementById('stComicPill');
+      const stComicLangSelect = document.getElementById('stComicLangSelect');
+      const avatarSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('bitstrips_avatar_sync') : null;
+      let player = null;
+      let currentUser = null;
+      let ruffleLoaded = false;
+      let activeSwf = 'Builds/CharBuilder.swf';
 
-    // Sess?o do rede-social-dev (mesmo host) ou params passados pela p?gina 8081.
-    async function fetchJson(url, opts) {
-      const r = await fetch(url, opts);
-      return await r.json();
-    }
-    async function resolveAvatar(user) {
-      try {
-        // tenta local (876 proxy) e depois 8081 direto (cookie de sess?o ? do 8081)
-        const urls = [
-          '/api/bitstrips_avatar.php?action=load&format=json&user_id=' + encodeURIComponent(user.user_id),
-          'http://127.0.0.1:8081/rede-social-dev/api/bitstrips_avatar.php?action=load&format=json&user_id=' + encodeURIComponent(user.user_id)
-        ];
-        for (const url of urls) {
-          try {
-            const a = await fetchJson(url, { credentials: 'include' });
-            if (a && a.found) {
-              user.head_id = String(a.head_id || user.user_id);
-              try {
-                const cd = JSON.parse(a.char_data || '{}');
-                const sex = cd && cd.body && cd.body.sex;
-                user.sex = sex == 2 ? 'f' : (sex == 1 ? 'm' : 'o');
-              } catch (_) {}
-              return user;
-            }
-          } catch (_) {}
+      function renderSwfChrome() {
+        const i18n = window.StudioI18n;
+        const ico = window.StudioIcons ? window.StudioIcons.iconSvg : () => '';
+        if (i18n && stSwfLangSelect) {
+          stSwfLangSelect.value = i18n.getLang();
         }
-      } catch (_) {}
-      return user;
-    }
-    function saveLocalIdentity(u) {
-      try { localStorage.setItem('bs_identity', JSON.stringify({user_id:u.user_id, username:u.username||'', head_id:String(u.head_id||u.user_id), sex:u.sex||'o', ts:Date.now()})); } catch (_) {}
-    }
-    function readLocalIdentity() {
-      try { const j = JSON.parse(localStorage.getItem('bs_identity') || 'null'); if (j && Number(j.user_id) > 0) return j; } catch (_) {}
-      return null;
-    }
-    async function refreshAuth() {
-      try {
-        // 1) sess?o via proxy local (876 -> 8081) usando cookie que chegar ao 876
-        let j = null;
-        try { j = await fetchJson('/api/bitstrips_auth.php?action=status&format=json', { credentials: 'same-origin' }); } catch (_) {}
-        if (!(j && j.logged && j.user_id > 0)) {
-          // 2) sess?o direta no 8081 (o cookie de sess?o do rede-social-dev ? enviado ao 8081)
-          try { j = await fetchJson('http://127.0.0.1:8081/rede-social-dev/api/bitstrips_auth.php?action=status&format=json', { credentials: 'include' }); } catch (_) {}
-        }
-        currentUser = (j && j.logged && j.user_id > 0) ? j : null;
-        if (currentUser) await resolveAvatar(currentUser);
-      } catch (_) { currentUser = null; }
-      // 3) fallback: params vindos do rede-social-dev (8081) / query string
-      if (!currentUser) {
+        if (stSwfTitle && i18n) stSwfTitle.innerHTML = ico('swf', 16) + '<span>' + i18n.t('classicTitle') + '</span>';
+        if (stBtnBackStudio && i18n) stBtnBackStudio.innerHTML = ico('skin', 15) + '<span>' + i18n.t('modeStudio') + '</span>';
+        if (stSwfChar && i18n) stSwfChar.innerHTML = ico('body', 14) + '<span>' + i18n.t('charMode') + '</span>';
+        if (stSwfComic && i18n) stSwfComic.innerHTML = ico('comic', 14) + '<span>' + i18n.t('comicMode') + '</span>';
+        if (stBtnSwfReload && i18n) stBtnSwfReload.innerHTML = ico('reload', 15) + '<span>' + i18n.t('reloadSwf') + '</span>';
+        if (stBtnSwfFs && i18n) stBtnSwfFs.innerHTML = ico('fullscreen', 15) + '<span>' + i18n.t('fullscreen') + '</span>';
+        if (stSwfLangIcon) stSwfLangIcon.innerHTML = ico('globe', 15);
+        const locCode = (i18n ? i18n.getLang() : 'pt').slice(0, 2);
+        if (stComicLangSelect) stComicLangSelect.value = locCode;
+        const comicLabels = {
+          pt: ['Estúdio de Banda Desenhada', 'Banda Desenhada', 'Voltar ao Avatar'],
+          es: ['Estudio de Cómics', 'Cómic', 'Volver al Avatar'],
+          fr: ['Éditeur de BD', 'BD', 'Retour à l\'Avatar'],
+          en: ['Comic Studio', 'Comics', 'Back to Avatar']
+        };
+        const cl = comicLabels[locCode] || comicLabels.pt;
+        if (stComicTitle) stComicTitle.textContent = cl[0];
+        if (stComicPill) stComicPill.textContent = cl[1];
+        if (stComicBackBtn) { stComicBackBtn.title = cl[2]; stComicBackBtn.setAttribute('aria-label', cl[2]); }
+        const isComic = activeSwf.indexOf('ComicBuilder') !== -1;
+        if (stSwfChar) stSwfChar.classList.toggle('is-active', !isComic);
+        if (stSwfComic) stSwfComic.classList.toggle('is-active', isComic);
+        if (stComicTopBar) stComicTopBar.hidden = !isComic;
+      }
+
+      function backendOrigins() {
+        const host = location.hostname === 'localhost' ? 'localhost' : '127.0.0.1';
+        const alt = host === 'localhost' ? '127.0.0.1' : 'localhost';
+        return ['http://' + host + ':8081', 'http://' + alt + ':8081'];
+      }
+      async function fetchJson(url, opts) {
+        const r = await fetch(url, opts);
+        return await r.json();
+      }
+      async function resolveAvatar(user) {
         try {
-          const q = new URLSearchParams(location.search);
-          const uid = q.get('user_id') || q.get('uid');
-          if (uid && Number(uid) > 0) {
-            const qChar = q.get('char_id');
-            currentUser = {
-              user_id: Number(uid),
-              username: q.get('name') || q.get('username') || '',
-              head_id: (qChar && qChar !== '-1') ? String(qChar) : String(uid),
-              sex: q.get('sex') || q.get('gender') || 'o'
-            };
-            await resolveAvatar(currentUser);
+          const qs = '?action=load&format=json&user_id=' + encodeURIComponent(user.user_id);
+          const urls = [
+            '/api/bitstrips_avatar.php' + qs,
+            ...backendOrigins().map((b) => b + '/rede-social-dev/api/bitstrips_avatar.php' + qs)
+          ];
+          for (const url of urls) {
+            try {
+              const a = await fetchJson(url, { credentials: 'include' });
+              if (a && a.found) {
+                user.head_id = String(a.head_id || user.user_id);
+                user.char_data = a.char_data || null;
+                try {
+                  const cd = JSON.parse(a.char_data || '{}');
+                  const sex = cd && cd.body && cd.body.sex;
+                  user.sex = sex == 2 ? 'f' : (sex == 1 ? 'm' : 'o');
+                } catch (_) {}
+                return user;
+              }
+            } catch (_) {}
           }
         } catch (_) {}
-      } else if (!currentUser.head_id || currentUser.head_id === '-1') {
-        // sess?o existe mas sem head_id: tenta resolver avatar gravado
-        currentUser.head_id = String(currentUser.user_id);
-        await resolveAvatar(currentUser);
+        return user;
       }
-      // 4) fallback: ?ltima identidade conhecida neste origin (876)
-      if (!currentUser) {
-        const cached = readLocalIdentity();
-        if (cached) { currentUser = cached; await resolveAvatar(currentUser); }
+      function saveLocalIdentity(u) {
+        try { localStorage.setItem('bs_identity', JSON.stringify({ user_id: u.user_id, username: u.username || '', head_id: String(u.head_id || u.user_id), sex: u.sex || 'o', ts: Date.now() })); } catch (_) {}
       }
-      if (currentUser && Number(currentUser.user_id) > 0) saveLocalIdentity(currentUser);
-      return currentUser;
-    }
+      function readLocalIdentity() {
+        try { const j = JSON.parse(localStorage.getItem('bs_identity') || 'null'); if (j && Number(j.user_id) > 0) return j; } catch (_) {}
+        return null;
+      }
+      async function refreshAuth() {
+        try {
+          let j = null;
+          try { j = await fetchJson('/api/bitstrips_auth.php?action=status&format=json', { credentials: 'same-origin' }); } catch (_) {}
+          if (!(j && j.logged && j.user_id > 0)) {
+            for (const base of backendOrigins()) {
+              try {
+                const cand = await fetchJson(base + '/rede-social-dev/api/bitstrips_auth.php?action=status&format=json', { credentials: 'include' });
+                if (cand && cand.logged && cand.user_id > 0) { j = cand; break; }
+              } catch (_) {}
+            }
+          }
+          currentUser = (j && j.logged && j.user_id > 0) ? j : null;
+          if (currentUser) await resolveAvatar(currentUser);
+        } catch (_) { currentUser = null; }
+        if (!currentUser) {
+          try {
+            const q = new URLSearchParams(location.search);
+            const uid = q.get('user_id') || q.get('uid');
+            if (uid && Number(uid) > 0) {
+              const qChar = q.get('char_id');
+              currentUser = {
+                user_id: Number(uid),
+                username: q.get('name') || q.get('username') || '',
+                head_id: (qChar && qChar !== '-1') ? String(qChar) : String(uid),
+                sex: q.get('sex') || q.get('gender') || 'o'
+              };
+              await resolveAvatar(currentUser);
+            }
+          } catch (_) {}
+        } else if (!currentUser.head_id || currentUser.head_id === '-1') {
+          currentUser.head_id = String(currentUser.user_id);
+          await resolveAvatar(currentUser);
+        }
+        if (!currentUser) {
+          const cached = readLocalIdentity();
+          if (cached) { currentUser = cached; await resolveAvatar(currentUser); }
+        }
+        if (currentUser && Number(currentUser.user_id) > 0) saveLocalIdentity(currentUser);
+        return currentUser;
+      }
 
-    window.bitstrips_avatar_saved = function (id) {
-      console.log('[bitstrips] avatar saved', id);
-      // notifica o parent (8081 embed) se existir
-      try { parent.postMessage({ type: 'bitstrips_avatar_saved', id: String(id) }, '*'); } catch (_) {}
-      refreshAuth();
-    };
+      function setStatus(msg, show) {
+        statusEl.textContent = msg || '';
+        statusEl.className = show ? 'show' : '';
+      }
 
-    function setStatus(msg, show) {
-      statusEl.textContent = msg || '';
-      statusEl.className = show ? 'show' : '';
-    }
-    function showError(msg) { setStatus(msg, true); }
+      function bitstripsRequireLogin(name, customPrefix) {
+        const loginUrl = backendOrigins()[0] + '/rede-social-dev/login.php';
+        statusEl.replaceChildren();
+        const span = document.createElement('span');
+        const msg = customPrefix || (window.StudioI18n ? window.StudioI18n.t('loginHint') : 'Sem sessão ativa no rede-social-dev:');
+        span.textContent = (name ? '[' + String(name) + '] ' : '') + msg + ' ';
+        const link = document.createElement('a');
+        link.href = loginUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = window.StudioI18n ? window.StudioI18n.t('loginLink') : 'Entrar na conta';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'close-status';
+        btn.textContent = '×';
+        btn.setAttribute('aria-label', 'Fechar');
+        btn.onclick = () => setStatus('', false);
+        statusEl.append(span, link, btn);
+        statusEl.className = 'show';
+      }
 
-    function ensureRufflePlayer() {
-      const ruffle = window.RufflePlayer;
-      if (!ruffle) return null;
-      const factory = ruffle.newest ? ruffle.newest() : ruffle;
-      if (!player) {
-        player = factory.createPlayer();
-        player.style.width = '100%';
-        player.style.height = '100%';
-        player.style.background = '#f2f2f2';
-        container.innerHTML = '';
-        container.appendChild(player);
-        player.addEventListener('loadedmetadata', () => {
-          // carregado: sem UI de loading
-          setStatus('', false);
+      window.bitstrips_require_login = bitstripsRequireLogin;
+      window.bitstrips_swf_locale = function (loc) {
+        if (window.StudioI18n) window.StudioI18n.setLang(loc);
+        const studioLang = document.getElementById('stLangSelect');
+        if (studioLang && window.StudioI18n) studioLang.value = window.StudioI18n.getLang();
+        renderSwfChrome();
+      };
+      window.open_comic_builder = function () {
+        openSwfMode('Builds/ComicBuilder.swf');
+      };
+      window.open_char_builder = function () {
+        openSwfMode('Builds/CharBuilder.swf');
+      };
+      window.bitstrips_avatar_saved = function (id) {
+        const uid = currentUser && currentUser.user_id ? Number(currentUser.user_id) : Number(id) || 0;
+        const ts = Date.now();
+        const payload = { type: 'bitstrips_avatar_saved', id: String(id), uid: uid, ts: ts };
+        try { parent.postMessage(payload, '*'); } catch (_) {}
+        try { if (window.opener && window.opener !== window) window.opener.postMessage(payload, '*'); } catch (_) {}
+        try { if (avatarSyncChannel) avatarSyncChannel.postMessage(payload); } catch (_) {}
+        try { localStorage.setItem('bs_avatar_updated', JSON.stringify(payload)); } catch (_) {}
+        const msg = (window.StudioI18n ? window.StudioI18n.t('savedOk') : 'Avatar guardado') + ' (ID ' + String(id) + ').';
+        setStatus(msg, true);
+        setTimeout(() => { if (statusEl.textContent.indexOf('ID ' + String(id)) !== -1) setStatus('', false); }, 6500);
+        refreshAuth();
+      };
+
+      function loadRuffleScript() {
+        if (window.RufflePlayer && ruffleLoaded) return Promise.resolve();
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'ruffle/ruffle.js';
+          s.onload = () => { ruffleLoaded = true; resolve(); };
+          s.onerror = () => reject(new Error('Falha ao carregar ruffle/ruffle.js'));
+          document.head.appendChild(s);
         });
-        player.addEventListener('loaderror', (e) => {
-          showError('Erro ao carregar o builder. Confirma que o run.cmd (876) est? ativo.');
-          console.error('[ruffle] loaderror', e);
-        });
       }
-      return player;
-    }
 
-    async function loadSwf(swf) {
-      currentSwf = swf;
-      const p = ensureRufflePlayer();
-      if (!p) { showError('Ruffle n?o carregou. Confirma a pasta "ruffle/" e abre via run.cmd.'); return; }
-      setStatus('', false);
-      try {
-        const u = new URL(swf, location.origin);
-        const pack = swf.indexOf('ComicBuilder') !== -1 ? COMIC_PACK : LOCAL_PACK;
-        u.searchParams.set('pack', pack);
-        u.searchParams.set('btype', '4');
-        u.searchParams.set('_v', String(Date.now()));
-        const params = { pack: pack, btype: "4" };
-        if (currentUser) {
-          const uid = String(currentUser.user_id);
-          const sex = String(currentUser.sex || 'o');
-          const headId = String(currentUser.head_id || uid);
-          [['user_id', uid], ['char_id', headId], ['uid', uid],
-           ['bs_code', 'rede-social-dev'], ['local', '1'],
-           ['name', String(currentUser.username || '')],
-           ['sex', sex], ['gender', sex], ['age', '0']].forEach(([k, v]) => {
-            u.searchParams.set(k, v);
-            params[k] = v;
+      async function openSwfMode(swf = 'Builds/CharBuilder.swf') {
+        activeSwf = swf || 'Builds/CharBuilder.swf';
+        studioShell.classList.add('is-hidden');
+        swfShell.classList.add('is-open');
+        renderSwfChrome();
+        try {
+          await loadRuffleScript();
+          const ruffle = window.RufflePlayer;
+          const factory = ruffle.newest ? ruffle.newest() : ruffle;
+          if (!player) {
+            player = factory.createPlayer();
+            player.style.width = '100%';
+            player.style.height = '100%';
+            player.style.background = '#eef2f6';
+            container.innerHTML = '';
+            container.appendChild(player);
+            player.addEventListener('loadedmetadata', () => {
+              setStatus('', false);
+            });
+          }
+          const u = new URL(swf, location.origin);
+          const loc = window.StudioI18n ? window.StudioI18n.getLang() : 'pt';
+          const seriesNames = { pt: 'Minhas Tiras', es: 'Mis Cómics', fr: 'Mes BD', en: 'My Comics' };
+          const pack = swf.indexOf('ComicBuilder') !== -1
+            ? JSON.stringify({ art: {}, locale: loc, series: [{ series_id: 1, name: seriesNames[loc] || seriesNames.pt, count: 0 }], name: 'Local' })
+            : LOCAL_PACK;
+          u.searchParams.set('pack', pack);
+          u.searchParams.set('btype', '4');
+          u.searchParams.set('locale', loc);
+          u.searchParams.set('_v', String(Date.now()));
+          const params = { pack, btype: '4', locale: loc };
+          if (currentUser) {
+            const uid = String(currentUser.user_id);
+            const sex = String(currentUser.sex || 'o');
+            const headId = String(currentUser.head_id || uid);
+            [['user_id', uid], ['char_id', headId], ['uid', uid],
+             ['bs_code', 'rede-social-dev'], ['local', '1'],
+             ['name', String(currentUser.username || '')],
+             ['sex', sex], ['gender', sex], ['age', '0']].forEach(([k, v]) => {
+              u.searchParams.set(k, v);
+              params[k] = v;
+            });
+          }
+          await player.load({
+            url: u.pathname + u.search,
+            parameters: params,
+            autoplay: 'on',
+            unmuteOverlay: 'hidden',
+            backgroundColor: '#eef2f6',
+            letterbox: 'off',
+            warnOnUnsupportedContent: false,
+            logLevel: new URLSearchParams(location.search).get('debug') === '1' ? 'warn' : 'error',
+            showSwfDownload: false,
+            splashScreen: false,
+            preloader: false,
+            allowNetworking: 'all',
+            allowScriptAccess: true
           });
+        } catch (err) {
+          console.error(err);
+          setStatus('Erro ao iniciar Ruffle/SWF.', true);
         }
-        await p.load({
-          url: u.pathname + u.search,
-          parameters: params,
-          autoplay: 'on',
-          unmuteOverlay: 'hidden',
-          backgroundColor: '#f2f2f2',
-          letterbox: 'on',
-          warnOnUnsupportedContent: false,
-          logLevel: 'error',
-          showSwfDownload: false,
-          splashScreen: false,
-          preloader: false,
-          allowNetworking: 'all',
-          allowScriptAccess: 'always'
-        });
-      } catch (err) {
-        console.error(err);
-        showError('Erro ao carregar o builder.');
       }
-    }
 
-    (function init() {
-      try {
-        const q = new URLSearchParams(location.search);
-        const b = (q.get('builder') || '').toLowerCase();
-        if (b === 'comic') currentSwf = 'Builds/ComicBuilder.swf';
-        else currentSwf = 'Builds/CharBuilder.swf';
-      } catch (_) { currentSwf = 'Builds/CharBuilder.swf'; }
+      function openStudioMode() {
+        swfShell.classList.remove('is-open');
+        studioShell.classList.remove('is-hidden');
+        if (window.StudioApp) window.StudioApp.renderAll();
+      }
 
-      let tries = 0;
-      const timer = setInterval(() => {
-        tries++;
-        if (window.RufflePlayer) {
-          clearInterval(timer);
-          refreshAuth().then(() => loadSwf(currentSwf));
-        } else if (tries > 50) {
-          clearInterval(timer);
-          showError('Ruffle n?o foi encontrado. Verifique a pasta "ruffle/" e rode via run.cmd.');
+      if (stBtnBackStudio) stBtnBackStudio.addEventListener('click', openStudioMode);
+      if (stComicBackBtn) stComicBackBtn.addEventListener('click', () => openSwfMode('Builds/CharBuilder.swf'));
+      if (stSwfChar) stSwfChar.addEventListener('click', () => openSwfMode('Builds/CharBuilder.swf'));
+      if (stSwfComic) stSwfComic.addEventListener('click', () => openSwfMode('Builds/ComicBuilder.swf'));
+      if (stBtnSwfReload) stBtnSwfReload.addEventListener('click', () => openSwfMode(activeSwf));
+      if (stBtnSwfFs) stBtnSwfFs.addEventListener('click', () => {
+        const card = swfShell.querySelector('.st-swf-card') || swfShell;
+        if (!document.fullscreenElement) {
+          card.requestFullscreen && card.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen && document.exitFullscreen().catch(() => {});
         }
-      }, 100);
+      });
+      if (stComicLangSelect) stComicLangSelect.addEventListener('change', () => {
+        if (window.StudioI18n) window.StudioI18n.setLang(stComicLangSelect.value);
+        const studioLang = document.getElementById('stLangSelect');
+        if (studioLang) studioLang.value = stComicLangSelect.value;
+        openSwfMode(activeSwf);
+      });
+      if (stSwfLangSelect) stSwfLangSelect.addEventListener('change', () => {
+        if (window.StudioI18n) window.StudioI18n.setLang(stSwfLangSelect.value);
+        const studioLang = document.getElementById('stLangSelect');
+        if (studioLang) studioLang.value = stSwfLangSelect.value;
+        openSwfMode(activeSwf);
+      });
+
+      window.BitstripsHost = {
+        getCurrentUser: () => currentUser,
+        setStatus,
+        bitstripsRequireLogin,
+        openSwfMode,
+        openStudioMode
+      };
+
+      (async function boot() {
+        await refreshAuth();
+        const q = new URLSearchParams(location.search);
+        const urlLang = (q.get('lang') || q.get('locale') || '').toLowerCase().slice(0, 2);
+        if (urlLang && ['pt', 'en', 'es', 'fr'].includes(urlLang) && window.StudioI18n) {
+          window.StudioI18n.setLang(urlLang);
+        }
+        const builder = (q.get('builder') || '').toLowerCase();
+        const mode = (q.get('mode') || '').toLowerCase();
+        await window.StudioApp.initStudio(currentUser);
+        renderSwfChrome();
+        if (builder === 'comic') {
+          openSwfMode('Builds/ComicBuilder.swf');
+        } else if (builder === 'char' || mode === 'swf') {
+          openSwfMode('Builds/CharBuilder.swf');
+        }
+      })();
     })();
   </script>
 </body>

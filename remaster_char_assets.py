@@ -49,25 +49,25 @@ BLACKS = {"000000", "080808", "111111", "1a1a1a", "222222", "333333", "3f3f3f"}
 AS3_CHANGES = [
     (
         "com/bitstrips/ui/ColourBoxes.as",
-        'colours["ffcc99"] = ["f3e1de","ffcc99","dcc29f","cc9667","895b3d"];',
         'colours["ffcc99"] = ["ffe1c4","f6c9a4","e4a77d","c68356","8d5524"];',
+        'colours["ffcc99"] = ["5c3419","8d5524","c68356","e4a77d","ffe1c4"];',
         1,
     ),
     (
         "com/bitstrips/ui/ColourBoxes.as",
-        'colours["926715"] = ["dfd1d0","ece7a2","926715","b6523a","3b302a"];',
         'colours["926715"] = ["d6a856","b97b3e","6d442a","3d271b","1c1c1c"];',
+        'colours["926715"] = ["1c1c1c","3d271b","6d442a","b97b3e","d6a856"];',
         1,
     ),
     (
         "com/bitstrips/ui/ColourBoxes.as",
-        'colours["4f453e"] = ["666666","84621a","5a3425","803928","4f453e"];',
         'colours["4f453e"] = ["d6a856","b97b3e","6d442a","3d271b","1c1c1c"];',
+        'colours["4f453e"] = ["1c1c1c","3d271b","6d442a","b97b3e","d6a856"];',
         1,
     ),
     (
         "com/bitstrips/ui/ColourBoxes.as",
-        'colours["36a7e9"] = ["0099cc","339966","b07700","6c3f20","999999"];',
+        'colours["36a7e9"] = ["4f311c","8c4c24","2e6f9e","3a7d56","5e6b78"];',
         'colours["36a7e9"] = ["4f311c","8c4c24","2e6f9e","3a7d56","5e6b78"];',
         1,
     ),
@@ -97,38 +97,38 @@ AS3_CHANGES = [
     ),
     (
         "com/bitstrips/builder/BodyBuilderWizard.as",
-        "colours = [15983070,16764057,14467743,13407847,9001789];",
-        "colours = [16769476,16173476,14985085,13009750,9262372];",
+        "colours = [6042649,9262372,13009750,14985085,16769476];",
+        "colours = [6042649,9262372,13009750,14985085,16769476];",
         1,
     ),
     (
         "com/bitstrips/builder/BodyBuilderWizard.as",
-        'var _loc3_:uint = uint(int("0x" + "926715"));',
-        'var _loc3_:uint = uint(int("0x6d442a"));',
+        'var _loc3_:uint = uint(int("0x1c1c1c"));',
+        'var _loc3_:uint = uint(int("0x1c1c1c"));',
         1,
     ),
     (
         "com/bitstrips/character/Head.as",
-        'cld.set_colour("ffcc99",16764057);',
-        'cld.set_colour("ffcc99",16173476);',
+        'cld.set_colour("ffcc99",9262372);',
+        'cld.set_colour("ffcc99",9262372);',
         2,
     ),
     (
         "com/bitstrips/character/Head.as",
-        'cld.set_colour("926715",9594645);',
-        'cld.set_colour("926715",7160874);',
+        'cld.set_colour("926715",1842204);',
+        'cld.set_colour("926715",1842204);',
         2,
     ),
     (
         "com/bitstrips/character/Body.as",
-        'cld.set_colour("ffcc99",16764057);',
-        'cld.set_colour("ffcc99",16173476);',
+        'cld.set_colour("ffcc99",9262372);',
+        'cld.set_colour("ffcc99",9262372);',
         1,
     ),
     (
         "com/bitstrips/character/BodyBuilder.as",
-        'body.cld.set_colour("ffcc99",int("0xffcc99"));',
-        'body.cld.set_colour("ffcc99",int("0xf6c9a4"));',
+        'body.cld.set_colour("ffcc99",int("0x8d5524"));',
+        'body.cld.set_colour("ffcc99",int("0x8d5524"));',
         1,
     ),
 ]
@@ -136,10 +136,33 @@ AS3_CHANGES = [
 ASSET_SWFS = [
     ROOT / "cassets.bitstrips.com/art/v1/head_new.swf",
     ROOT / "cassets.bitstrips.com/art/v1/bare.swf",
+    ROOT / "cassets.bitstrips.com/art/v2/bare.swf",
     ROOT / "cassets.bitstrips.com/art/v2/pants05.swf",
     ROOT / "cassets.bitstrips.com/art/v2/shirt02.swf",
 ]
 
+# Active art SWFs referenced by ArtLoader.swf_urls in CharBuilder.swf
+ACTIVE_ART_ENTRIES = [
+    ("bare", 2),
+    ("glove01", 3), ("glove02", 2),
+    ("jacket01", 2), ("jacket02", 4),
+    ("necklace00", 2), ("necklace01", 2),
+    ("pants01", 2), ("pants02", 2), ("pants03", 2), ("pants04", 2), ("pants05", 2), ("pants06", 2),
+    ("scarf01", 2),
+    ("shirt01", 2), ("shirt02", 2), ("shirt03", 2), ("shirt04", 2), ("shirt05", 2),
+    ("shirt06", 2), ("shirt07", 2), ("shirt08", 2), ("shirt09", 2),
+    ("shoe01", 2), ("shoe02", 2), ("shoe03", 2), ("shoe04", 2), ("shoe05", 2),
+    ("skirt01", 2), ("skirt02", 3), ("skirt03", 2),
+    ("sock01", 2), ("sock02", 2),
+    ("strap01", 5),
+    ("sweater01", 4),
+    ("tie01", 2),
+    ("waist01", 3),
+]
+
+INK = "2c2019"
+INK_RGB = (0x2C, 0x20, 0x19)
+BLACKS_RGB = {(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)) for h in BLACKS}
 STROKE_RE = re.compile(r'stroke="#([0-9a-fA-F]{6})"')
 
 
@@ -188,44 +211,268 @@ def modernize_svg(text: str) -> str | None:
     return new if new != text else None
 
 
-def remaster_asset(swf: Path) -> None:
-    tag = swf.stem
-    work = TMP / tag
-    export_dir = work / "exported"
-    import_dir = work / "imported"
-    if work.exists():
-        shutil.rmtree(work)
-    export_dir.mkdir(parents=True)
-    import_dir.mkdir(parents=True)
+class _BitReader:
+    def __init__(self, data: bytearray, byte_pos: int):
+        self.data = data
+        self.byte_pos = byte_pos
+        self.bit_pos = 0
 
-    run_ffdec("-export", "shape", str(export_dir), str(swf))
-    changed = 0
-    for svg in export_dir.glob("*.svg"):
-        text = svg.read_text(encoding="utf-8", errors="replace")
-        new = modernize_svg(text)
-        if new is not None:
-            (import_dir / svg.name).write_text(new, encoding="utf-8", newline="\n")
-            changed += 1
-    if changed == 0:
-        print(f"[--] {swf.relative_to(ROOT)} sem traços pretos para remasterizar")
-        return
+    def align(self) -> int:
+        if self.bit_pos:
+            self.byte_pos += 1
+            self.bit_pos = 0
+        return self.byte_pos
+
+    def read_bits(self, n: int) -> int:
+        val = 0
+        while n > 0:
+            if self.byte_pos >= len(self.data):
+                raise EOFError("Unexpected EOF in SWF bitstream")
+            avail = 8 - self.bit_pos
+            take = n if n < avail else avail
+            shift = avail - take
+            mask = (1 << take) - 1
+            val = (val << take) | ((self.data[self.byte_pos] >> shift) & mask)
+            self.bit_pos += take
+            if self.bit_pos == 8:
+                self.byte_pos += 1
+                self.bit_pos = 0
+            n -= take
+        return val
+
+    def read_sb(self, n: int) -> int:
+        if n == 0:
+            return 0
+        v = self.read_bits(n)
+        if v & (1 << (n - 1)):
+            v -= 1 << n
+        return v
+
+
+def _skip_rect(buf: bytearray, pos: int) -> int:
+    br = _BitReader(buf, pos)
+    nbits = br.read_bits(5)
+    br.read_bits(4 * nbits)
+    return br.align()
+
+
+def _skip_matrix(buf: bytearray, pos: int) -> int:
+    br = _BitReader(buf, pos)
+    if br.read_bits(1):
+        br.read_bits(2 * br.read_bits(5))
+    if br.read_bits(1):
+        br.read_bits(2 * br.read_bits(5))
+    nbits = br.read_bits(5)
+    br.read_bits(2 * nbits)
+    return br.align()
+
+
+def _skip_fill_style(buf: bytearray, pos: int, shape_ver: int) -> int:
+    ftype = buf[pos]
+    pos += 1
+    rgba = 4 if shape_ver >= 3 else 3
+    if ftype == 0x00:
+        return pos + rgba
+    if ftype in (0x10, 0x12, 0x13):
+        pos = _skip_matrix(buf, pos)
+        n_stops = buf[pos] & 0x0F
+        pos += 1
+        pos += n_stops * (1 + rgba)
+        if ftype == 0x13:
+            pos += 2
+        return pos
+    if ftype in (0x40, 0x41, 0x42, 0x43):
+        pos += 2
+        return _skip_matrix(buf, pos)
+    raise ValueError(f"Unsupported SWF fill type 0x{ftype:02x}")
+
+
+def _read_style_count(buf: bytearray, pos: int, shape_ver: int) -> tuple[int, int]:
+    cnt = buf[pos]
+    pos += 1
+    if cnt == 0xFF and shape_ver >= 2:
+        cnt = int.from_bytes(buf[pos:pos + 2], "little")
+        pos += 2
+    return cnt, pos
+
+
+def _patch_styles(buf: bytearray, pos: int, shape_ver: int, stroke_scale: float) -> tuple[int, int]:
+    changes = 0
+    f_cnt, pos = _read_style_count(buf, pos, shape_ver)
+    for _ in range(f_cnt):
+        pos = _skip_fill_style(buf, pos, shape_ver)
+
+    l_cnt, pos = _read_style_count(buf, pos, shape_ver)
+    for _ in range(l_cnt):
+        w_pos = pos
+        width = int.from_bytes(buf[w_pos:w_pos + 2], "little")
+        pos += 2
+        if shape_ver < 4:
+            rgb_pos = pos
+            rgb = (buf[rgb_pos], buf[rgb_pos + 1], buf[rgb_pos + 2])
+            if rgb in BLACKS_RGB:
+                buf[rgb_pos:rgb_pos + 3] = bytes(INK_RGB)
+                changes += 1
+            if stroke_scale != 1.0 and width > 24 and width != 40:
+                new_w = 40
+                buf[w_pos:w_pos + 2] = new_w.to_bytes(2, "little")
+                changes += 1
+            pos += 4 if shape_ver == 3 else 3
+        else:
+            b0 = buf[pos]
+            pos += 2
+            join_style = (b0 >> 4) & 3
+            has_fill = (b0 >> 3) & 1
+            if join_style == 2:
+                pos += 2
+            if has_fill == 0:
+                rgb_pos = pos
+                rgb = (buf[rgb_pos], buf[rgb_pos + 1], buf[rgb_pos + 2])
+                if rgb in BLACKS_RGB:
+                    buf[rgb_pos:rgb_pos + 3] = bytes(INK_RGB)
+                    changes += 1
+                if stroke_scale != 1.0 and width > 24 and width != 40:
+                    new_w = 40
+                    buf[w_pos:w_pos + 2] = new_w.to_bytes(2, "little")
+                    changes += 1
+                pos += 4
+            else:
+                pos = _skip_fill_style(buf, pos, 4)
+    return pos, changes
+
+
+def _patch_shape_tag(buf: bytearray, start: int, end: int, shape_ver: int, stroke_scale: float) -> int:
+    pos = start + 2  # ShapeId
+    pos = _skip_rect(buf, pos)  # ShapeBounds
+    if shape_ver == 4:
+        pos = _skip_rect(buf, pos)  # EdgeBounds
+        pos += 1  # flags
+
+    changes = 0
+    pos, c = _patch_styles(buf, pos, shape_ver, stroke_scale)
+    changes += c
+
+    br = _BitReader(buf, pos)
+    n_fill_bits = br.read_bits(4)
+    n_line_bits = br.read_bits(4)
+    while br.byte_pos < end:
+        type_flag = br.read_bits(1)
+        if type_flag == 0:
+            flags = br.read_bits(5)
+            if flags == 0:  # EndShapeRecord
+                break
+            if flags & 0x01:  # StateMoveTo
+                n_bits = br.read_bits(5)
+                br.read_bits(2 * n_bits)
+            if flags & 0x02:  # StateFillStyle0
+                br.read_bits(n_fill_bits)
+            if flags & 0x04:  # StateFillStyle1
+                br.read_bits(n_fill_bits)
+            if flags & 0x08:  # StateLineStyle
+                br.read_bits(n_line_bits)
+            if (flags & 0x10) and shape_ver >= 2:  # StateNewStyles
+                pos = br.align()
+                pos, c = _patch_styles(buf, pos, shape_ver, stroke_scale)
+                changes += c
+                br = _BitReader(buf, pos)
+                n_fill_bits = br.read_bits(4)
+                n_line_bits = br.read_bits(4)
+        else:
+            straight = br.read_bits(1)
+            n_bits = br.read_bits(4) + 2
+            if straight:
+                general = br.read_bits(1)
+                if general:
+                    br.read_bits(2 * n_bits)
+                else:
+                    br.read_bits(1)
+                    br.read_bits(n_bits)
+            else:
+                br.read_bits(4 * n_bits)
+    return changes
+
+
+def remaster_swf_binary(swf: Path, stroke_scale: float = 0.85) -> int:
+    """Patch DefineShape1-4 black strokes (#000..#3f3f3f -> #2c2019) in-place."""
+    import struct
+    import zlib
+
+    data = swf.read_bytes()
+    sig = data[:3]
+    if sig not in (b"FWS", b"CWS"):
+        return 0
+    header8 = bytearray(data[:8])
+    raw = bytearray(zlib.decompress(data[8:]) if sig == b"CWS" else data[8:])
+
+    pos = _skip_rect(raw, 0) + 4  # RECT + FrameRate(2) + FrameCount(2)
+    shape_ver_map = {2: 1, 22: 2, 32: 3, 83: 4}
+    total_changes = 0
+    while pos + 2 <= len(raw):
+        tc = struct.unpack_from("<H", raw, pos)[0]
+        tag_type = tc >> 6
+        tag_len = tc & 0x3F
+        pos += 2
+        if tag_len == 0x3F:
+            tag_len = struct.unpack_from("<I", raw, pos)[0]
+            pos += 4
+        tag_end = pos + tag_len
+        if tag_type in shape_ver_map:
+            total_changes += _patch_shape_tag(raw, pos, tag_end, shape_ver_map[tag_type], stroke_scale)
+        pos = tag_end
+        if tag_type == 0:
+            break
+
+    if total_changes == 0:
+        return 0
 
     backup = swf.with_suffix(swf.suffix + ".pre_remaster.bak")
     if not backup.exists():
         shutil.copy2(swf, backup)
-    out_tmp = swf.with_name(swf.stem + ".remaster.swf")
-    run_ffdec("-importShapes", str(swf), str(out_tmp), str(import_dir))
-    out_tmp.replace(swf)
-    print(f"[ok] {swf.relative_to(ROOT)}: {changed} shapes com traço {INK}")
+    body = zlib.compress(bytes(raw), 9) if sig == b"CWS" else bytes(raw)
+    out = bytes(header8[:4]) + struct.pack("<I", 8 + len(raw)) + body
+    tmp = swf.with_name(swf.stem + ".remaster.tmp")
+    tmp.write_bytes(out)
+    tmp.replace(swf)
+    return total_changes
 
 
-def main() -> int:
-    if not JAVA.is_file() or not FFDEC.is_file():
-        print("Ferramentas ausentes: Java/FFDec", file=sys.stderr)
-        return 1
-    patch_scripts()
-    for swf in ASSET_SWFS:
-        remaster_asset(swf)
+def collect_target_swfs(all_art: bool = False) -> list[Path]:
+    seen: set[Path] = set()
+    targets: list[Path] = []
+    for p in ASSET_SWFS:
+        if p.is_file() and p not in seen:
+            seen.add(p)
+            targets.append(p)
+    for name, ver in ACTIVE_ART_ENTRIES:
+        p = ROOT / "cassets.bitstrips.com" / "art" / f"v{ver}" / f"{name}.swf"
+        if p.is_file() and p not in seen:
+            seen.add(p)
+            targets.append(p)
+    if all_art:
+        art_root = ROOT / "cassets.bitstrips.com" / "art"
+        if art_root.is_dir():
+            for p in sorted(art_root.rglob("*.swf")):
+                if p.is_file() and p not in seen and ".pre_remaster." not in p.name:
+                    seen.add(p)
+                    targets.append(p)
+    return targets
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = set(argv or sys.argv[1:])
+    if "--assets-only" not in args:
+        if not JAVA.is_file() or not FFDEC.is_file():
+            print("Ferramentas ausentes: Java/FFDec", file=sys.stderr)
+            return 1
+        patch_scripts()
+
+    all_art = "--all-art" in args
+    for swf in collect_target_swfs(all_art=all_art):
+        changes = remaster_swf_binary(swf, stroke_scale=0.85)
+        if changes:
+            print(f"[ok] {swf.relative_to(ROOT)}: {changes} ajustes de traço ({INK})")
+        elif not all_art:
+            print(f"[--] {swf.relative_to(ROOT)}: já remasterizado / sem traços pretos")
     print("Remaster concluído. Backups *.pre_remaster.bak preservados.")
     return 0
 

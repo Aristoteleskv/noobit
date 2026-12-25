@@ -35,6 +35,7 @@ TMP = ROOT / "tmp_patch" / "shading_work"
 ASSETS = [
     ROOT / "cassets.bitstrips.com/art/v1/head_new.swf",
     ROOT / "cassets.bitstrips.com/art/v1/bare.swf",
+    ROOT / "cassets.bitstrips.com/art/v2/bare.swf",
     ROOT / "cassets.bitstrips.com/art/v2/pants05.swf",
     ROOT / "cassets.bitstrips.com/art/v2/shirt02.swf",
 ]
@@ -81,11 +82,13 @@ def run_ffdec(*args):
 
 
 def enhance_svg(text: str, cid: str) -> str | None:
+    if 'id="bs-clip-' in text:
+        return None
     matches = list(PATH_RE.finditer(text))
     if not matches:
         return None
-    inserts = []
-    replaced = []
+
+    ops: list[tuple[int, int, str]] = []
     used = 0
     for m in matches:
         if used >= 2:
@@ -99,50 +102,42 @@ def enhance_svg(text: str, cid: str) -> str | None:
             continue
         base = fm.group(1).lower()
         lum = luminance(base)
-        dark = shade(base, -0.16)
-        light = shade(base, 0.14)
-        # consistent light from top-left, contact shadow bottom-right
-        shadow = f'<g transform="matrix(1,0,0,1,0.7,1.0)"><path d="{d}" fill="#{dark}" stroke="none"/></g>'
-        highlight = f'<g transform="matrix(1,0,0,1,-0.5,-0.7)"><path d="{d}" fill="#{light}" stroke="none"/></g>'
-        inserts.append((m.start(), f'    {highlight}\n    {shadow}\n'))
-        # vary outline width: light regions slightly thicker, dark regions thinner
+        dark = shade(base, -0.14)
+        light = shade(base, 0.12)
         sm = STROKE_W_RE.search(attrs_blob)
+        stroke_col = attrs.get('stroke', 'none')
         if sm:
             old_w = float(sm.group(1))
-            factor = 1.10 if lum > 0.62 else (0.88 if lum < 0.25 else 1.0)
-            new_w = max(0.25, min(old_w * factor, old_w + 1.2))
+            factor = 1.08 if lum > 0.62 else (0.88 if lum < 0.25 else 1.0)
+            new_w = max(0.25, min(old_w * factor, old_w + 1.0))
             new_attrs = attrs_blob.replace(sm.group(0), f'stroke-width="{fmt(new_w)}"', 1)
-            new_tag = f'<path {new_attrs}/>'
-            replaced.append((m.start(), m.end(), new_tag))
+        else:
+            new_attrs = attrs_blob
+
+        fill_only_attrs = re.sub(r'\s*stroke="[^"]*"', '', new_attrs)
+        fill_only_attrs = re.sub(r'\s*stroke-width="[^"]*"', '', fill_only_attrs)
+        stroke_only_attrs = re.sub(r'fill="[^"]*"', 'fill="none"', new_attrs)
+
+        clip_id = f"bs-clip-{cid}-{used}"
+        # Clipped inner bottom-right crescent shadow, then outline drawn on top
+        shaded = (
+            f'<path {fill_only_attrs} stroke="none"/>\n'
+            f'    <clipPath id="{clip_id}"><path d="{d}"/></clipPath>\n'
+            f'    <g clip-path="url(#{clip_id})">\n'
+            f'      <path d="{d}" fill="#{dark}" stroke="none"/>\n'
+            f'      <g transform="matrix(1,0,0,1,-0.85,-1.1)"><path d="{d}" fill="#{base}" stroke="none"/></g>\n'
+            f'    </g>'
+        )
+        if stroke_col and stroke_col != 'none':
+            shaded += f'\n    <path {stroke_only_attrs}/>'
+        ops.append((m.start(), m.end(), shaded))
         used += 1
 
-    if not inserts and not replaced:
+    if not ops:
         return None
-    # Apply stroke-width replacements from end to start.
     out = text
-    for start, end, new_tag in reversed(replaced):
-        out = out[:start] + new_tag + out[end:]
-    # Insert shadow/highlight once per selected shape (recomputed positions).
-    inserted = 0
-    for m in reversed(matches):
-        if inserted >= 2:
-            break
-        attrs = dict(ATTR_RE.findall(m.group(1)))
-        fm = FILL_RE.match(attrs.get('fill', ''))
-        d = attrs.get('d')
-        if not fm or not d:
-            continue
-        base = fm.group(1).lower()
-        dark = shade(base, -0.16)
-        light = shade(base, 0.14)
-        snippet = (f'    <g transform="matrix(1,0,0,1,-0.5,-0.7)"><path d="{d}" fill="#{light}" stroke="none"/></g>\n'
-                   f'    <g transform="matrix(1,0,0,1,0.7,1.0)"><path d="{d}" fill="#{dark}" stroke="none"/></g>\n')
-        idx = out.find(f'd="{d}"')
-        if idx == -1:
-            continue
-        line_start = out.rfind('\n', 0, idx) + 1
-        out = out[:line_start] + snippet + out[line_start:]
-        inserted += 1
+    for start, end, replacement in reversed(ops):
+        out = out[:start] + replacement + out[end:]
     return out
 
 

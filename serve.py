@@ -33,9 +33,10 @@ def _response_cookies(headers):
 
 
 def _proxy_result(response, default_status=200):
+    payload = response.read().lstrip(b"\xef\xbb\xbf")
     return (
         getattr(response, "status", None) or default_status,
-        response.read(),
+        payload,
         response.headers.get("Content-Type", "application/json; charset=utf-8"),
         _response_cookies(response.headers),
     )
@@ -67,9 +68,9 @@ def _cache_control(path):
         return "no-store, no-cache, must-revalidate, max-age=0"
     if p.endswith(".wasm"):
         return "public, max-age=31536000, immutable"
-    if p.endswith((".js", ".css", ".svg", ".ico", ".png", ".jpg", ".jpeg", ".gif", ".webp")):
+    if p.endswith((".svg", ".ico", ".png", ".jpg", ".jpeg", ".gif", ".webp")):
         return "public, max-age=86400"
-    if p.endswith((".swf", ".dat", ".zlib", ".json")):
+    if p.endswith((".js", ".css", ".swf", ".dat", ".zlib", ".json")):
         return "no-cache"
     return "no-store, no-cache, must-revalidate, max-age=0"
 
@@ -78,8 +79,20 @@ class H(http.server.SimpleHTTPRequestHandler):
     def _allow_origin(self):
         # Nunca combinar CORS curinga com credenciais/cookies repassados ao backend.
         origin = self.headers.get("Origin")
-        allowed = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
+        allowed = {
+            f"http://127.0.0.1:{PORT}",
+            f"http://localhost:{PORT}",
+            "http://127.0.0.1:8081",
+            "http://localhost:8081",
+        }
         return origin if origin in allowed else f"http://127.0.0.1:{PORT}"
+
+    def send_error(self, code, message=None, explain=None):
+        if code >= 400:
+            raw_path = getattr(self, "path", "")
+            tag = "MISSING" if code == 404 else f"ERR_{code}"
+            log(f"{tag} {raw_path} -> {code}")
+        super().send_error(code, message, explain)
 
     def end_headers(self):
         self.send_header("Access-Control-Allow-Origin", self._allow_origin())
@@ -147,27 +160,31 @@ class H(http.server.SimpleHTTPRequestHandler):
             elif "load" in low or "get" in low:
                 action = "load"
         form["action"] = action
-        form.setdefault("format", "json")
+        fmt = (form.get("format") or ("vars" if "format=vars" in low else "json")).strip().lower()
+        form["format"] = fmt
         data = urllib.parse.urlencode(form).encode("utf-8")
         cookie = self.headers.get("Cookie")
         for base in AUTH_BASES:
             try:
-                url = f"{base}/{target}?" + urllib.parse.urlencode({"action": action, "format": "json"})
-                req = urllib.request.Request(url, data=data, method="POST")
-                req.add_header("Content-Type", "application/x-www-form-urlencoded")
-                req.add_header("Accept", "application/json")
+                if not body:
+                    fwd_qs = qs if qs else urllib.parse.urlencode({"action": action, "format": fmt})
+                    url = f"{base}/{target}?{fwd_qs}"
+                    req = urllib.request.Request(url, method="GET")
+                else:
+                    url = f"{base}/{target}?" + urllib.parse.urlencode({"action": action, "format": fmt})
+                    req = urllib.request.Request(url, data=data, method="POST")
+                    req.add_header("Content-Type", "application/x-www-form-urlencoded")
+                req.add_header("Accept", "text/plain, application/json" if fmt == "vars" else "application/json")
                 if cookie:
                     req.add_header("Cookie", cookie)
-                with urllib.request.urlopen(req, timeout=5) as r:
+                with urllib.request.urlopen(req, timeout=30) as r:
                     return _proxy_result(r)
             except urllib.error.HTTPError as he:
                 # Respostas 4xx/5xx do backend sao respostas validas: devem chegar
                 # ao cliente (ex.: action=check -> 400), nao cair no 404 estatico.
                 return _proxy_result(he, he.code)
             except Exception as e:
-                if base not in AUTH_UNAVAILABLE_LOGGED:
-                    log(f"AUTH backend indisponivel {base}: {e}")
-                    AUTH_UNAVAILABLE_LOGGED.add(base)
+                log(f"AUTH backend erro {base} ({target}?action={action}&format={fmt}): {e}")
         return None
 
     def do_POST(self):
@@ -197,6 +214,11 @@ class H(http.server.SimpleHTTPRequestHandler):
                 log(f"POST {path}?{qs} ({len(body)} bytes) -> {status} auth-bridge ({len(payload)} bytes)")
                 self._send(status, payload, ctype, [("Set-Cookie", c) for c in cookies])
                 return
+            if "format=vars" in low:
+                self._send(502, b"ok=0&error=backend_unavailable", "application/x-www-form-urlencoded; charset=utf-8")
+            else:
+                self._send(502, b'{"ok":false,"error":"backend_unavailable","offline":true}', "application/json; charset=utf-8")
+            return
         if "email_check" in low:
             resp = b"0"
         elif any(k in low for k in ("get_friends", "get_chars", "get_stuff", "get_class_lib", "list")):
@@ -263,6 +285,12 @@ class H(http.server.SimpleHTTPRequestHandler):
                 status, payload, ctype, cookies = prox
                 log(f"GET {path}?{qs} -> {status} auth-bridge ({len(payload)} bytes)")
                 self._send(status, payload, ctype, [("Set-Cookie", c) for c in cookies])
+                return
+            if "bitstrips_auth" in low:
+                self._send(200, b'{"ok":true,"logged":false,"user_id":0,"username":"","offline":true}', "application/json; charset=utf-8")
+                return
+            if "bitstrips_avatar" in low:
+                self._send(200, b'{"ok":false,"found":false,"offline":true}', "application/json; charset=utf-8")
                 return
         if low.rstrip("?").endswith("/flapjacks/gateway.php") or low == "/flapjacks/gateway.php":
             log(f"GET {path} -> 200 amf-stub ({len(AMF_OK)} bytes)")
