@@ -128,8 +128,14 @@ class H(http.server.SimpleHTTPRequestHandler):
             pass
 
     def _proxy_rede_social_auth(self, path: str, qs: str, body: bytes):
-        # Ponte local SWF -> backend de autenticacao/avatar.
-        target = "bitstrips_avatar.php" if "bitstrips_avatar" in (path or "").lower() else "bitstrips_auth.php"
+        # Ponte local SWF -> backend de autenticacao/avatar/comics.
+        low_path = (path or "").lower()
+        if "bitstrips_comic" in low_path:
+            target = "bitstrips_comic.php"
+        elif "bitstrips_avatar" in low_path:
+            target = "bitstrips_avatar.php"
+        else:
+            target = "bitstrips_auth.php"
         q = urllib.parse.parse_qs(qs, keep_blank_values=True)
         form = {}
         for k, v in q.items():
