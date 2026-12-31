@@ -530,11 +530,8 @@ html, body {
   height: 100% !important;
   display: block;
 }
-#player canvas, ruffle-player canvas {
-  width: 100% !important;
-  height: 100% !important;
-  display: block;
-}
+/* Deixar o Ruffle dimensionar o canvas: o SWF usa StageScaleMode.NO_SCALE
+   e o seu próprio Event.RESIZE para adaptar o palco mínimo 750x560. */
 
 /* Animações nativas do Welcome SVG (rede-social-dev): respiração apenas na barriga */
 .ga-wb-figure { transform-box: fill-box; transform-origin: 50% 100%; }

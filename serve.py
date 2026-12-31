@@ -1,5 +1,7 @@
 import base64
+import gzip
 import http.server
+import mimetypes
 import socketserver
 import os
 import urllib.parse
@@ -62,15 +64,27 @@ def log(msg):
     print(msg, flush=True)
 
 
+GZIP_EXT = (".json", ".js", ".css", ".svg", ".xml", ".html", ".txt")
+GZIP_MAX = 8 * 1024 * 1024
+
+
 def _cache_control(path):
     p = (path or "").split("?", 1)[0].lower()
     if p.endswith("/__log__") or p.endswith(".html") or p in ("/", ""):
         return "no-store, no-cache, must-revalidate, max-age=0"
+    # Arte de versao fixa sob cassets.bitstrips.com/art/vN/ : imutavel.
+    if "/cassets.bitstrips.com/art/v" in p and p.endswith((".swf", ".dat", ".zlib")):
+        return "public, max-age=31536000, immutable"
     if p.endswith(".wasm"):
         return "public, max-age=31536000, immutable"
     if p.endswith((".svg", ".ico", ".png", ".jpg", ".jpeg", ".gif", ".webp")):
         return "public, max-age=86400"
-    if p.endswith((".js", ".css", ".swf", ".dat", ".zlib", ".json")):
+    if p.endswith(".json"):
+        return "public, max-age=3600"
+    if p.endswith(".swf"):
+        # openSwfMode() acrescenta _v=<timestamp>, portanto atualizacoes nao ficam presas.
+        return "public, max-age=86400"
+    if p.endswith((".js", ".css", ".dat", ".zlib")):
         return "no-cache"
     return "no-store, no-cache, must-revalidate, max-age=0"
 
@@ -82,9 +96,14 @@ class H(http.server.SimpleHTTPRequestHandler):
         allowed = {
             f"http://127.0.0.1:{PORT}",
             f"http://localhost:{PORT}",
-            "http://127.0.0.1:8081",
-            "http://localhost:8081",
         }
+        for base in AUTH_BASES:
+            try:
+                u = urllib.parse.urlsplit(base)
+                if u.scheme and u.netloc:
+                    allowed.add(f"{u.scheme}://{u.netloc}")
+            except Exception:
+                pass
         return origin if origin in allowed else f"http://127.0.0.1:{PORT}"
 
     def send_error(self, code, message=None, explain=None):
@@ -183,7 +202,10 @@ class H(http.server.SimpleHTTPRequestHandler):
                 req.add_header("Accept", "text/plain, application/json" if fmt == "vars" else "application/json")
                 if cookie:
                     req.add_header("Cookie", cookie)
-                with urllib.request.urlopen(req, timeout=30) as r:
+                # GET de status/load deve falhar rapido quando o Apache/XAMPP nao responde;
+                # POST (save) mantem margem maior para escrita na BD.
+                timeout = 20 if body else 5
+                with urllib.request.urlopen(req, timeout=timeout) as r:
                     return _proxy_result(r)
             except urllib.error.HTTPError as he:
                 # Respostas 4xx/5xx do backend sao respostas validas: devem chegar
@@ -258,6 +280,48 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return "/cassets.bitstrips.com" + m.group(1)
         return path
 
+    def _send_static_gzip(self, path):
+        """Serve textos estaticos comprimidos com ETag/304 quando o cliente aceita gzip."""
+        if not path.lower().endswith(GZIP_EXT):
+            return False
+        if "gzip" not in self.headers.get("Accept-Encoding", "").lower():
+            return False
+        rel = urllib.parse.unquote(path).lstrip("/")
+        f = (ROOT / rel).resolve()
+        try:
+            f.relative_to(ROOT)
+        except ValueError:
+            return False
+        if not f.is_file() or f.stat().st_size > GZIP_MAX:
+            return False
+        st = f.stat()
+        etag = f'"{int(st.st_mtime):x}-{st.st_size}"'
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.end_headers()
+            return True
+        ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype in ("application/json", "application/javascript", "image/svg+xml"):
+            ctype += "; charset=utf-8"
+        try:
+            payload = gzip.compress(f.read_bytes(), 6)
+        except OSError:
+            return False
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("ETag", etag)
+        self.send_header("Last-Modified", self.date_time_string(st.st_mtime))
+        self.end_headers()
+        try:
+            self.wfile.write(payload)
+        except Exception:
+            pass
+        return True
+
     def do_GET(self):
         raw = urllib.parse.urlsplit(self.path)
         path, qs, low = raw.path, raw.query, (raw.path + "?" + raw.query).lower()
@@ -267,8 +331,12 @@ class H(http.server.SimpleHTTPRequestHandler):
             self.send_error(404, "Not Found")
             return
 
-        # Painel de log usado pelo README (antes nao existia e dava 404).
+        # Painel de log usado pelo README (apenas origens locais).
         if path == "/__log__":
+            origin = self.headers.get("Origin")
+            if origin and origin != self._allow_origin():
+                self.send_error(403, "Forbidden")
+                return
             try:
                 payload = LOG.read_bytes() if LOG.exists() else b""
             except Exception:
@@ -306,6 +374,8 @@ class H(http.server.SimpleHTTPRequestHandler):
         if rewritten != path:
             self.path = rewritten + (("?" + qs) if qs else "")
             log(f"GET {path} -> REWRITE {self.path}")
+        if self._send_static_gzip(rewritten):
+            return
         return super().do_GET()
 
 

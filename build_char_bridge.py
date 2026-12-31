@@ -56,6 +56,9 @@ def build_scripts() -> None:
 
     # Bring over palette-only scripts that the bridge patch does not contain.
     for rel, old, new, _expected in AS3_CHANGES:
+        bridge_override = BRIDGE / rel
+        if bridge_override.is_file() and rel.endswith("ColourBoxes.as"):
+            continue
         src = WORK / rel
         if not src.exists():
             candidate = ASSETS / rel

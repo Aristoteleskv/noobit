@@ -6,13 +6,16 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>Bitstrips Studio</title>
+  <title>Bitstrips CharBuilder</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="studio/studio.css?v=20261222h" />
   <script>
     // Rewrites any old Bitstrips host to this local server before Ruffle uses fetch.
     (function () {
       const ORIGIN = location.origin;
+      const BACKEND_HOST = location.hostname === 'localhost' ? 'localhost' : '127.0.0.1';
+      const BACKEND_ORIGIN = 'http://' + BACKEND_HOST + ':8081';
+      window.BITSTRIPS_BACKEND_ORIGIN = BACKEND_ORIGIN;
       const realFetch = window.fetch ? window.fetch.bind(window) : null;
       window.__externalRequests = window.__externalRequests || [];
       if (!realFetch) return;
@@ -23,8 +26,17 @@
           .replace(/https?:\/\/bitstrips\.com/gi, ORIGIN)
           .replace(/https?:\/\/[\w.-]*bitstrips[\w.-]*\.com/gi, ORIGIN);
       }
+      function isLocalAllowed(u) {
+        const h = u.hostname.toLowerCase();
+        const p = u.port || (u.protocol === 'https:' ? '443' : '80');
+        const loopback = h === '127.0.0.1' || h === 'localhost' || h === '[::1]';
+        return loopback && (p === '8081' || p === (location.port || '80') || p === '8080');
+      }
       function noteExternal(url) {
-        if (!url || !/^https?:\/\//i.test(url) || url.indexOf(ORIGIN) === 0) return;
+        if (!url || !/^https?:\/\//i.test(url)) return;
+        let u;
+        try { u = new URL(url, ORIGIN); } catch (_) { return; }
+        if (u.origin === ORIGIN || isLocalAllowed(u)) return;
         if (window.__externalRequests.indexOf(url) !== -1) return;
         window.__externalRequests.push(url);
         console.warn("[net] requisição externa detectada:", url);
@@ -63,52 +75,12 @@
       logLevel: new URLSearchParams(location.search).get("debug") === "1" ? "warn" : "error",
       showSwfDownload: false,
       splashScreen: false,
-      preloader: false,
       allowNetworking: "all",
       allowScriptAccess: true
     };
   </script>
 </head>
 <body>
-  <div id="studioShell" class="studio-shell">
-    <header class="st-header">
-      <div class="st-brand">
-        <span class="st-logo-badge" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M9 14c.8.9 1.8 1.3 3 1.3s2.2-.4 3-1.3"/><circle cx="9.2" cy="10.2" r=".8" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.2" r=".8" fill="currentColor" stroke="none"/></svg>
-        </span>
-        <span id="stTitleText" class="st-title">Bitstrips Studio</span>
-        <input id="stNameInput" class="st-name-input" type="text" maxlength="40" value="Avatar" />
-      </div>
-      <div class="st-actions">
-        <label class="st-lang-wrap" title="Idioma / Language">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.8 12h16.4"/><path d="M12 3.5c2.4 2.5 3.7 5.3 3.7 8.5s-1.3 6-3.7 8.5c-2.4-2.5-3.7-5.3-3.7-8.5s1.3-6 3.7-8.5z"/></svg>
-          <select id="stLangSelect" class="st-lang-select" aria-label="Language">
-            <option value="pt">PT</option>
-            <option value="en">EN</option>
-            <option value="es">ES</option>
-            <option value="fr">FR</option>
-          </select>
-        </label>
-        <button id="stBtnRandom" class="st-btn" type="button"></button>
-        <button id="stBtnZoom" class="st-btn" type="button"></button>
-        <button id="stBtnSwf" class="st-btn" type="button"></button>
-        <button id="stBtnSave" class="st-btn is-primary" type="button"></button>
-      </div>
-    </header>
-
-    <main class="st-main">
-      <section class="st-stage-col">
-        <div id="stStageViewport" class="st-stage-viewport"></div>
-        <div id="stStageBar" class="st-stage-bar"></div>
-      </section>
-      <section class="st-editor-col">
-        <nav id="stCatRail" class="st-cat-rail" aria-label="Categories"></nav>
-        <div id="stOptionsScroll" class="st-options-scroll"></div>
-        <div id="stColorDock" class="st-color-dock"></div>
-      </section>
-    </main>
-  </div>
-
   <div id="swfShell">
     <div id="stComicTopBar" class="st-comic-topbar" hidden>
       <div class="st-comic-left">
@@ -142,31 +114,17 @@
         <div id="stComicsDrawerBody" style="padding:16px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;"></div>
       </div>
     </div>
-    <div id="player-wrap"><div class="st-swf-card"><div id="player"></div></div></div>
+    <div id="player-wrap"><div class="st-swf-card"><div id="player" role="application" aria-label="Editor clássico Bitstrips (SWF)"></div></div></div>
   </div>
 
-  <div id="status" aria-live="polite"></div>
+  <div id="status" role="status" aria-live="polite"></div>
 
   <script src="studio/i18n.js?v=20261222h"></script>
-  <script src="studio/svg-icons.js?v=20261222h"></script>
-  <script src="studio/avatar-renderer.js?v=20261222h"></script>
-  <script src="studio/studio.js?v=20261222h"></script>
   <script>
     (function () {
       const LOCAL_PACK = "eJzj4mZkTywq4eJmZOQtTi3KTC3mZGQUTUoszkyOz8lMAvEEcyvji0tK09I4GRn5S4tTi+IzU1gYhMGsvMTcVDZun/zkxBxOMJuBEQBr/BZQ";
-      const COMIC_PACK = JSON.stringify({ art: {}, series: [{ series_id: 1, name: "My Comics", count: 0 }], name: "Local" });
       const statusEl = document.getElementById('status');
       const container = document.getElementById('player');
-      const studioShell = document.getElementById('studioShell');
-      const swfShell = document.getElementById('swfShell');
-      const stBtnBackStudio = document.getElementById('stBtnBackStudio');
-      const stSwfTitle = document.getElementById('stSwfTitle');
-      const stSwfChar = document.getElementById('stSwfChar');
-      const stSwfComic = document.getElementById('stSwfComic');
-      const stSwfLangIcon = document.getElementById('stSwfLangIcon');
-      const stSwfLangSelect = document.getElementById('stSwfLangSelect');
-      const stBtnSwfReload = document.getElementById('stBtnSwfReload');
-      const stBtnSwfFs = document.getElementById('stBtnSwfFs');
       const stComicTopBar = document.getElementById('stComicTopBar');
       const stComicBackBtn = document.getElementById('stComicBackBtn');
       const stComicTitle = document.getElementById('stComicTitle');
@@ -180,17 +138,6 @@
 
       function renderSwfChrome() {
         const i18n = window.StudioI18n;
-        const ico = window.StudioIcons ? window.StudioIcons.iconSvg : () => '';
-        if (i18n && stSwfLangSelect) {
-          stSwfLangSelect.value = i18n.getLang();
-        }
-        if (stSwfTitle && i18n) stSwfTitle.innerHTML = ico('swf', 16) + '<span>' + i18n.t('classicTitle') + '</span>';
-        if (stBtnBackStudio && i18n) stBtnBackStudio.innerHTML = ico('skin', 15) + '<span>' + i18n.t('modeStudio') + '</span>';
-        if (stSwfChar && i18n) stSwfChar.innerHTML = ico('body', 14) + '<span>' + i18n.t('charMode') + '</span>';
-        if (stSwfComic && i18n) stSwfComic.innerHTML = ico('comic', 14) + '<span>' + i18n.t('comicMode') + '</span>';
-        if (stBtnSwfReload && i18n) stBtnSwfReload.innerHTML = ico('reload', 15) + '<span>' + i18n.t('reloadSwf') + '</span>';
-        if (stBtnSwfFs && i18n) stBtnSwfFs.innerHTML = ico('fullscreen', 15) + '<span>' + i18n.t('fullscreen') + '</span>';
-        if (stSwfLangIcon) stSwfLangIcon.innerHTML = ico('globe', 15);
         const locCode = (i18n ? i18n.getLang() : 'pt').slice(0, 2);
         if (stComicLangSelect) stComicLangSelect.value = locCode;
         const comicLabels = {
@@ -203,16 +150,15 @@
         if (stComicTitle) stComicTitle.textContent = cl[0];
         if (stComicPill) stComicPill.textContent = cl[1];
         if (stComicBackBtn) { stComicBackBtn.title = cl[2]; stComicBackBtn.setAttribute('aria-label', cl[2]); }
-        const isComic = activeSwf.indexOf('ComicBuilder') !== -1;
-        if (stSwfChar) stSwfChar.classList.toggle('is-active', !isComic);
-        if (stSwfComic) stSwfComic.classList.toggle('is-active', isComic);
-        if (stComicTopBar) stComicTopBar.hidden = !isComic;
+        if (stComicTopBar) stComicTopBar.hidden = activeSwf.indexOf('ComicBuilder') === -1;
       }
 
       function backendOrigins() {
-        const host = location.hostname === 'localhost' ? 'localhost' : '127.0.0.1';
-        const alt = host === 'localhost' ? '127.0.0.1' : 'localhost';
-        return ['http://' + host + ':8081', 'http://' + alt + ':8081'];
+        const primary = window.BITSTRIPS_BACKEND_ORIGIN || 'http://127.0.0.1:8081';
+        const alt = primary.indexOf('localhost') !== -1
+          ? primary.replace('localhost', '127.0.0.1')
+          : primary.replace('127.0.0.1', 'localhost');
+        return [primary, alt];
       }
       async function fetchJson(url, opts) {
         const r = await fetch(url, opts);
@@ -244,7 +190,7 @@
         return user;
       }
       function saveLocalIdentity(u) {
-        try { localStorage.setItem('bs_identity', JSON.stringify({ user_id: u.user_id, username: u.username || '', head_id: String(u.head_id || u.user_id), sex: u.sex || 'o', ts: Date.now() })); } catch (_) {}
+        try { localStorage.setItem('bs_identity', JSON.stringify({ user_id: u.user_id, username: u.username || 'Avatar', head_id: String(u.head_id || u.user_id), sex: u.sex || 'o', ts: Date.now() })); } catch (_) {}
       }
       function readLocalIdentity() {
         try { const j = JSON.parse(localStorage.getItem('bs_identity') || 'null'); if (j && Number(j.user_id) > 0) return j; } catch (_) {}
@@ -273,7 +219,7 @@
               const qChar = q.get('char_id');
               currentUser = {
                 user_id: Number(uid),
-                username: q.get('name') || q.get('username') || '',
+                username: q.get('name') || q.get('username') || 'Avatar',
                 head_id: (qChar && qChar !== '-1') ? String(qChar) : String(uid),
                 sex: q.get('sex') || q.get('gender') || 'o'
               };
@@ -321,8 +267,6 @@
       window.bitstrips_require_login = bitstripsRequireLogin;
       window.bitstrips_swf_locale = function (loc) {
         if (window.StudioI18n) window.StudioI18n.setLang(loc);
-        const studioLang = document.getElementById('stLangSelect');
-        if (studioLang && window.StudioI18n) studioLang.value = window.StudioI18n.getLang();
         renderSwfChrome();
       };
       window.open_comic_builder = function () {
@@ -480,7 +424,6 @@
 
       async function openSwfMode(swf = 'Builds/CharBuilder.swf', extraParams = null) {
         activeSwf = swf || 'Builds/CharBuilder.swf';
-        studioShell.classList.add('is-hidden');
         swfShell.classList.add('is-open');
         renderSwfChrome();
         try {
@@ -515,7 +458,7 @@
             const headId = String(currentUser.head_id || uid);
             [['user_id', uid], ['char_id', headId], ['uid', uid],
              ['bs_code', 'rede-social-dev'], ['local', '1'],
-             ['name', String(currentUser.username || '')],
+             ['name', String(currentUser.username || 'Avatar')],
              ['sex', sex], ['gender', sex], ['age', '0']].forEach(([k, v]) => {
               u.searchParams.set(k, v);
               params[k] = v;
@@ -549,7 +492,6 @@
             logLevel: new URLSearchParams(location.search).get('debug') === '1' ? 'warn' : 'error',
             showSwfDownload: false,
             splashScreen: false,
-            preloader: false,
             allowNetworking: 'all',
             allowScriptAccess: true
           });
@@ -559,35 +501,9 @@
         }
       }
 
-      function openStudioMode() {
-        swfShell.classList.remove('is-open');
-        studioShell.classList.remove('is-hidden');
-        if (window.StudioApp) window.StudioApp.renderAll();
-      }
-
-      if (stBtnBackStudio) stBtnBackStudio.addEventListener('click', openStudioMode);
       if (stComicBackBtn) stComicBackBtn.addEventListener('click', () => openSwfMode('Builds/CharBuilder.swf'));
-      if (stSwfChar) stSwfChar.addEventListener('click', () => openSwfMode('Builds/CharBuilder.swf'));
-      if (stSwfComic) stSwfComic.addEventListener('click', () => openSwfMode('Builds/ComicBuilder.swf'));
-      if (stBtnSwfReload) stBtnSwfReload.addEventListener('click', () => openSwfMode(activeSwf));
-      if (stBtnSwfFs) stBtnSwfFs.addEventListener('click', () => {
-        const card = swfShell.querySelector('.st-swf-card') || swfShell;
-        if (!document.fullscreenElement) {
-          card.requestFullscreen && card.requestFullscreen().catch(() => {});
-        } else {
-          document.exitFullscreen && document.exitFullscreen().catch(() => {});
-        }
-      });
       if (stComicLangSelect) stComicLangSelect.addEventListener('change', () => {
         if (window.StudioI18n) window.StudioI18n.setLang(stComicLangSelect.value);
-        const studioLang = document.getElementById('stLangSelect');
-        if (studioLang) studioLang.value = stComicLangSelect.value;
-        openSwfMode(activeSwf);
-      });
-      if (stSwfLangSelect) stSwfLangSelect.addEventListener('change', () => {
-        if (window.StudioI18n) window.StudioI18n.setLang(stSwfLangSelect.value);
-        const studioLang = document.getElementById('stLangSelect');
-        if (studioLang) studioLang.value = stSwfLangSelect.value;
         openSwfMode(activeSwf);
       });
 
@@ -595,10 +511,10 @@
         getCurrentUser: () => currentUser,
         setStatus,
         bitstripsRequireLogin,
-        openSwfMode,
-        openStudioMode
+        openSwfMode
       };
 
+      // Entrada direta no modo clássico: sem UI SVG do Bitstrips Studio.
       (async function boot() {
         await refreshAuth();
         const q = new URLSearchParams(location.search);
@@ -606,15 +522,7 @@
         if (urlLang && ['pt', 'en', 'es', 'fr'].includes(urlLang) && window.StudioI18n) {
           window.StudioI18n.setLang(urlLang);
         }
-        const builder = (q.get('builder') || '').toLowerCase();
-        const mode = (q.get('mode') || '').toLowerCase();
-        await window.StudioApp.initStudio(currentUser);
-        renderSwfChrome();
-        if (builder === 'comic') {
-          openSwfMode('Builds/ComicBuilder.swf');
-        } else if (builder === 'char' || mode === 'swf') {
-          openSwfMode('Builds/CharBuilder.swf');
-        }
+        await openSwfMode(q.get('builder') === 'comic' ? 'Builds/ComicBuilder.swf' : 'Builds/CharBuilder.swf');
       })();
     })();
   </script>

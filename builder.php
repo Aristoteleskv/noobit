@@ -82,7 +82,7 @@ body{margin:0;background:#f4f7fb;font-family:Arial,sans-serif;color:#1f2937}
   </div>
   <div class="card">
     <div id="bs-ruffle-wrap"><div id="bs-ruffle-mount" style="width:100%;height:100%"></div></div>
-    <div class="meta" id="bs-status">A carregar builder...</div>
+    <div class="meta" id="bs-status" role="status" aria-live="polite">A carregar builder...</div>
     <div class="meta">Preview (avatar guardado): <img id="bs-thumb" alt="" style="width:72px;height:72px;vertical-align:middle;border-radius:8px;border:1px solid #ddd;background:#fff;object-fit:cover"></div>
   </div>
 </div>
@@ -95,7 +95,7 @@ window.__BITSTRIPS_BUILDER__ = <?= json_encode([
 (function(){
   const cfg = window.__BITSTRIPS_BUILDER__ || {};
   const uid = cfg.uid || 0;
-  const name = cfg.name || cfg.username || '';
+  const name = cfg.name || cfg.username || 'Avatar';
   const sex = cfg.sex || 'o';
   const age = cfg.age || 0;
   const statusEl = document.getElementById('bs-status');
@@ -143,7 +143,6 @@ window.__BITSTRIPS_BUILDER__ = <?= json_encode([
         contextMenu: 'on',
         unmuteOverlay: 'hidden',
         splashScreen: false,
-        preloader: false,
         warnOnUnsupportedContent: false,
         allowScriptAccess: true,
         scale: 'showAll',
