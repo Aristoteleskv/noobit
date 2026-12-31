@@ -82,7 +82,8 @@ def _cache_control(path):
     if p.endswith(".json"):
         return "public, max-age=3600"
     if p.endswith(".swf"):
-        # openSwfMode() acrescenta _v=<timestamp>, portanto atualizacoes nao ficam presas.
+        # openSwfMode() acrescenta _v=<mtime-size> estavel: o cache/304 e reutilizado
+        # e qualquer rebuild do SWF altera a URL e invalida o cache.
         return "public, max-age=86400"
     if p.endswith((".js", ".css", ".dat", ".zlib")):
         return "no-cache"
@@ -329,6 +330,26 @@ class H(http.server.SimpleHTTPRequestHandler):
         # Rota /modern/ removida definitivamente (prototipo antigo).
         if path == "/modern" or path.startswith("/modern/"):
             self.send_error(404, "Not Found")
+            return
+
+        # Versao estavel de um SWF local (mtime-tamanho), usada como _v pelo launcher.
+        if path == "/__swf_version__":
+            origin = self.headers.get("Origin")
+            if origin and origin != self._allow_origin():
+                self.send_error(403, "Forbidden")
+                return
+            rel = urllib.parse.unquote((urllib.parse.parse_qs(qs).get("f") or [""])[0]).lstrip("/")
+            try:
+                f = (ROOT / rel).resolve()
+                f.relative_to(ROOT)
+            except (ValueError, OSError):
+                f = None
+            if f is not None and f.is_file() and f.suffix.lower() == ".swf":
+                st = f.stat()
+                stamp = f"{int(st.st_mtime):x}-{st.st_size}"
+            else:
+                stamp = "0"
+            self._send(200, stamp.encode("ascii"), "text/plain; charset=utf-8")
             return
 
         # Painel de log usado pelo README (apenas origens locais).

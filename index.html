@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>Bitstrips CharBuilder</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="studio/studio.css?v=20261222h" />
+  <link rel="stylesheet" href="studio/studio.css?v=20261231a" />
   <script>
     // Rewrites any old Bitstrips host to this local server before Ruffle uses fetch.
     (function () {
@@ -108,7 +108,7 @@
     <div id="stComicsDrawer" hidden style="position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,.52);display:none;align-items:center;justify-content:center;padding:16px;">
       <div style="background:#fff;border-radius:16px;max-width:720px;width:100%;max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(15,23,42,.28);">
         <div style="padding:14px 18px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:15px;">
-          <span>Minhas Bandas Desenhadas</span>
+          <span id="stComicsDrawerTitle">Minhas Bandas Desenhadas</span>
           <button id="stComicsDrawerClose" type="button" style="border:0;background:none;font-size:22px;cursor:pointer;line-height:1;">&times;</button>
         </div>
         <div id="stComicsDrawerBody" style="padding:16px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;"></div>
@@ -119,10 +119,16 @@
 
   <div id="status" role="status" aria-live="polite"></div>
 
-  <script src="studio/i18n.js?v=20261222h"></script>
+  <script src="studio/i18n.js?v=20261231a"></script>
   <script>
     (function () {
       const LOCAL_PACK = "eJzj4mZkTywq4eJmZOQtTi3KTC3mZGQUTUoszkyOz8lMAvEEcyvji0tK09I4GRn5S4tTi+IzU1gYhMGsvMTcVDZun/zkxBxOMJuBEQBr/BZQ";
+      const t = (key, fallback) => (window.StudioI18n ? window.StudioI18n.t(key, fallback) : (fallback || key));
+      function tr(key, vars, fallback) {
+        let s = String(t(key, fallback));
+        if (vars) Object.keys(vars).forEach((k) => { s = s.split('{' + k + '}').join(String(vars[k])); });
+        return s;
+      }
       const statusEl = document.getElementById('status');
       const container = document.getElementById('player');
       const stComicTopBar = document.getElementById('stComicTopBar');
@@ -134,22 +140,28 @@
       let player = null;
       let currentUser = null;
       let ruffleLoaded = false;
+      let rufflePending = null;
       let activeSwf = 'Builds/CharBuilder.swf';
+      const swfStamps = Object.create(null);
 
       function renderSwfChrome() {
         const i18n = window.StudioI18n;
         const locCode = (i18n ? i18n.getLang() : 'pt').slice(0, 2);
-        if (stComicLangSelect) stComicLangSelect.value = locCode;
-        const comicLabels = {
-          pt: ['Estúdio de Banda Desenhada', 'Banda Desenhada', 'Voltar ao Avatar'],
-          es: ['Estudio de Cómics', 'Cómic', 'Volver al Avatar'],
-          fr: ['Éditeur de BD', 'BD', 'Retour à l\'Avatar'],
-          en: ['Comic Studio', 'Comics', 'Back to Avatar']
-        };
-        const cl = comicLabels[locCode] || comicLabels.pt;
-        if (stComicTitle) stComicTitle.textContent = cl[0];
-        if (stComicPill) stComicPill.textContent = cl[1];
-        if (stComicBackBtn) { stComicBackBtn.title = cl[2]; stComicBackBtn.setAttribute('aria-label', cl[2]); }
+        if (stComicLangSelect) {
+          stComicLangSelect.value = locCode;
+          stComicLangSelect.setAttribute('aria-label', t('host.languageLabel', 'Idioma da Banda Desenhada'));
+        }
+        const backLabel = t('host.backToAvatar', 'Voltar ao Avatar');
+        if (stComicTitle) stComicTitle.textContent = t('host.comicTitle', 'Estúdio de Banda Desenhada');
+        if (stComicPill) stComicPill.textContent = t('host.comicPill', 'Banda Desenhada');
+        if (stComicBackBtn) { stComicBackBtn.title = backLabel; stComicBackBtn.setAttribute('aria-label', backLabel); }
+        if (stComicMyListBtn) stComicMyListBtn.textContent = t('host.myComics', 'Minhas BDs');
+        if (stComicPublishBtn && !stComicPublishBtn.disabled) stComicPublishBtn.textContent = t('host.publishFeed', 'Publicar no Feed');
+        if (stComicFeedLink) stComicFeedLink.textContent = t('host.viewFeed', 'Ver no Feed ↗');
+        const drawerTitle = document.getElementById('stComicsDrawerTitle');
+        if (drawerTitle) drawerTitle.textContent = t('host.myComicsTitle', 'Minhas Bandas Desenhadas');
+        const playerEl = document.getElementById('player');
+        if (playerEl) playerEl.setAttribute('aria-label', t('host.playerLabel', 'Editor clássico Bitstrips (SWF)'));
         if (stComicTopBar) stComicTopBar.hidden = activeSwf.indexOf('ComicBuilder') === -1;
       }
 
@@ -160,9 +172,47 @@
           : primary.replace('127.0.0.1', 'localhost');
         return [primary, alt];
       }
-      async function fetchJson(url, opts) {
-        const r = await fetch(url, opts);
+      async function fetchWithTimeout(url, opts, timeoutMs) {
+        const merged = Object.assign({}, opts || {});
+        let ctrl = null;
+        let timer = null;
+        if (typeof AbortController !== 'undefined') {
+          ctrl = new AbortController();
+          merged.signal = ctrl.signal;
+          timer = setTimeout(() => ctrl.abort(), timeoutMs || 5000);
+        }
+        try {
+          return await fetch(url, merged);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      async function fetchJson(url, opts, timeoutMs) {
+        const r = await fetchWithTimeout(url, opts, timeoutMs);
         return await r.json();
+      }
+      async function swfVersion(swf) {
+        const key = String(swf || '');
+        if (swfStamps[key]) return swfStamps[key];
+        try {
+          const r = await fetchWithTimeout('/__swf_version__?f=' + encodeURIComponent(key), { cache: 'no-store' }, 2500);
+          if (r.ok) {
+            const stamp = (await r.text()).trim();
+            if (stamp && stamp !== '0') {
+              swfStamps[key] = stamp;
+              return stamp;
+            }
+          }
+        } catch (_) {}
+        return '1';
+      }
+      function safeBackendUrl(raw, base) {
+        if (!raw) return '';
+        try {
+          const u = new URL(String(raw), base || backendOrigins()[0]);
+          const allowed = [location.origin].concat(backendOrigins());
+          return allowed.indexOf(u.origin) !== -1 ? u.href : '';
+        } catch (_) { return ''; }
       }
       async function resolveAvatar(user) {
         try {
@@ -317,7 +367,7 @@
               opts.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
               opts.body = new URLSearchParams(formBody).toString();
             }
-            const res = await fetch(u, opts);
+            const res = await fetchWithTimeout(u, opts, method === 'POST' ? 20000 : 6000);
             const j = await res.json();
             if (j) return j;
           } catch (_) {}
@@ -325,42 +375,67 @@
         return null;
       }
 
+      function resetPublishButton() {
+        if (!stComicPublishBtn) return;
+        stComicPublishBtn.hidden = true;
+        stComicPublishBtn.disabled = false;
+        stComicPublishBtn.textContent = t('host.publishFeed', 'Publicar no Feed');
+      }
+
       window.bitstrips_comic_saved = function (comicId, title, uid) {
         const cid = String(comicId || '');
         const resolvedUid = Number(uid) || (currentUser && currentUser.user_id ? Number(currentUser.user_id) : 0);
-        lastSavedComic = { comic_id: cid, title: String(title || 'História em Quadrinhos'), user_id: resolvedUid };
+        lastSavedComic = { comic_id: cid, title: String(title || t('host.untitled', 'Sem título')), user_id: resolvedUid };
         if (stComicPublishBtn) {
           stComicPublishBtn.hidden = !cid;
           stComicPublishBtn.disabled = false;
-          stComicPublishBtn.textContent = 'Publicar no Feed';
+          stComicPublishBtn.textContent = t('host.publishFeed', 'Publicar no Feed');
         }
         if (stComicFeedLink) stComicFeedLink.hidden = true;
-        setStatus('BD "' + lastSavedComic.title + '" guardada! Clica em "Publicar no Feed" no topo se quiseres partilhar.', true);
+        setStatus(tr('host.comicSaved', { title: lastSavedComic.title }, 'BD "{title}" guardada!'), true);
       };
 
       if (stComicPublishBtn) {
         stComicPublishBtn.addEventListener('click', async () => {
           if (!lastSavedComic.comic_id) return;
           stComicPublishBtn.disabled = true;
-          stComicPublishBtn.textContent = 'A publicar...';
+          stComicPublishBtn.textContent = t('host.publishing', 'A publicar...');
           const res = await apiComicRequest('publish', 'POST', {
             comic_id: lastSavedComic.comic_id,
             title: lastSavedComic.title,
             user_id: String(lastSavedComic.user_id || (currentUser ? currentUser.user_id : 0) || '')
           });
           if (res && res.ok) {
-            stComicPublishBtn.textContent = 'Publicado ✓';
+            stComicPublishBtn.textContent = t('host.published', 'Publicado ✓');
             if (stComicFeedLink && res.post_url) {
-              stComicFeedLink.href = backendOrigins()[0] + res.post_url;
-              stComicFeedLink.hidden = false;
+              const href = safeBackendUrl(res.post_url);
+              if (href) {
+                stComicFeedLink.href = href;
+                stComicFeedLink.hidden = false;
+              }
             }
-            setStatus('Banda desenhada publicada no Feed do Noop!', true);
+            setStatus(t('host.comicPublished', 'Banda desenhada publicada no Feed do Noop!'), true);
           } else {
             stComicPublishBtn.disabled = false;
-            stComicPublishBtn.textContent = 'Publicar no Feed';
-            setStatus('Não foi possível publicar no Feed.', true);
+            stComicPublishBtn.textContent = t('host.publishFeed', 'Publicar no Feed');
+            setStatus(t('host.publishFailed', 'Não foi possível publicar no Feed.'), true);
           }
         });
+      }
+
+      function drawerMessage(text) {
+        const div = document.createElement('div');
+        div.setAttribute('style', 'grid-column:1/-1;text-align:center;color:#64748b;padding:24px;');
+        div.textContent = text;
+        stComicsDrawerBody.replaceChildren(div);
+      }
+      function drawerButton(text, style, onClick) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('style', style);
+        b.textContent = text;
+        b.addEventListener('click', onClick);
+        return b;
       }
 
       if (stComicMyListBtn) {
@@ -368,58 +443,91 @@
           if (!stComicsDrawer || !stComicsDrawerBody) return;
           stComicsDrawer.hidden = false;
           stComicsDrawer.style.display = 'flex';
-          stComicsDrawerBody.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#64748b;padding:24px;">A carregar as tuas BDs...</div>';
+          drawerMessage(t('host.loadingComics', 'A carregar as tuas BDs...'));
           const res = await apiComicRequest('list', 'GET');
           const list = res && Array.isArray(res.comics) ? res.comics : [];
           if (!list.length) {
-            stComicsDrawerBody.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#64748b;padding:24px;">Ainda não tens BDs guardadas. Edita a história e clica em <b>GUARDAR</b>.</div>';
+            drawerMessage(t('host.noComics', 'Ainda não tens BDs guardadas.'));
             return;
           }
-          stComicsDrawerBody.innerHTML = list.map((item) => {
-            const img = item.image_url ? (backendOrigins()[0] + item.image_url) : '';
-            const safeTitle = String(item.title || 'Sem título').replace(/[<>"&]/g, '');
-            const postHref = item.foto_id ? (backendOrigins()[0] + '/rede-social-dev/?post=' + item.foto_id) : '';
-            return `<div style="border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:#f8fafc;">
-              ${img ? `<img src="${img}" alt="" style="width:100%;height:110px;object-fit:contain;background:#fff;border-bottom:1px solid #e2e8f0;">` : ''}
-              <div style="padding:10px;display:flex;flex-direction:column;gap:8px;flex:1;">
-                <strong style="font-size:13px;color:#0f172a;">${safeTitle}</strong>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
-                  <button type="button" data-open-comic="${item.comic_id}" style="flex:1;padding:6px 8px;border:0;border-radius:8px;background:#0f172a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Editar</button>
-                  <button type="button" data-pub-comic="${item.comic_id}" data-pub-title="${safeTitle}" style="flex:1;padding:6px 8px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Publicar</button>
-                  ${postHref ? `<a href="${postHref}" target="_top" style="padding:6px 8px;border-radius:8px;background:#10b981;color:#fff;font-size:12px;font-weight:700;text-decoration:none;">Post</a>` : ''}
-                </div>
-              </div>
-            </div>`;
-          }).join('');
-          stComicsDrawerBody.querySelectorAll('[data-open-comic]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const cid = btn.getAttribute('data-open-comic');
-              closeComicsDrawer();
-              openSwfMode('Builds/ComicBuilder.swf', { comic_id: cid });
-            });
+          const backendBase = backendOrigins()[0];
+          const cards = document.createDocumentFragment();
+          list.forEach((item) => {
+            const card = document.createElement('div');
+            card.setAttribute('style', 'border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:#f8fafc;');
+            const img = safeBackendUrl(item.image_url, backendBase);
+            if (img) {
+              const im = document.createElement('img');
+              im.src = img;
+              im.alt = '';
+              im.setAttribute('style', 'width:100%;height:110px;object-fit:contain;background:#fff;border-bottom:1px solid #e2e8f0;');
+              card.appendChild(im);
+            }
+            const body = document.createElement('div');
+            body.setAttribute('style', 'padding:10px;display:flex;flex-direction:column;gap:8px;flex:1;');
+            const titleEl = document.createElement('strong');
+            titleEl.setAttribute('style', 'font-size:13px;color:#0f172a;');
+            const title = String(item.title || t('host.untitled', 'Sem título'));
+            titleEl.textContent = title;
+            body.appendChild(titleEl);
+            const actions = document.createElement('div');
+            actions.setAttribute('style', 'display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;');
+            const cid = String(item.comic_id || '');
+            actions.appendChild(drawerButton(
+              t('host.edit', 'Editar'),
+              'flex:1;padding:6px 8px;border:0;border-radius:8px;background:#0f172a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;',
+              () => {
+                closeComicsDrawer();
+                openSwfMode('Builds/ComicBuilder.swf', { comic_id: cid, title: title });
+              }
+            ));
+            const pubBtn = drawerButton(
+              t('host.publish', 'Publicar'),
+              'flex:1;padding:6px 8px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-size:12px;font-weight:700;cursor:pointer;',
+              async () => {
+                pubBtn.disabled = true;
+                pubBtn.textContent = '...';
+                const r = await apiComicRequest('publish', 'POST', {
+                  comic_id: cid,
+                  title: title,
+                  user_id: String(currentUser && currentUser.user_id ? currentUser.user_id : '')
+                });
+                pubBtn.textContent = (r && r.ok) ? t('host.inFeed', 'No Feed ✓') : t('host.error', 'Erro');
+              }
+            );
+            actions.appendChild(pubBtn);
+            const postHref = item.foto_id ? safeBackendUrl('/rede-social-dev/?post=' + encodeURIComponent(item.foto_id), backendBase) : '';
+            if (postHref) {
+              const link = document.createElement('a');
+              link.href = postHref;
+              link.target = '_top';
+              link.setAttribute('style', 'padding:6px 8px;border-radius:8px;background:#10b981;color:#fff;font-size:12px;font-weight:700;text-decoration:none;');
+              link.textContent = t('host.post', 'Post');
+              actions.appendChild(link);
+            }
+            body.appendChild(actions);
+            card.appendChild(body);
+            cards.appendChild(card);
           });
-          stComicsDrawerBody.querySelectorAll('[data-pub-comic]').forEach((btn) => {
-            btn.addEventListener('click', async () => {
-              const cid = btn.getAttribute('data-pub-comic');
-              const ttl = btn.getAttribute('data-pub-title') || '';
-              btn.disabled = true;
-              btn.textContent = '...';
-              const r = await apiComicRequest('publish', 'POST', { comic_id: cid, title: ttl });
-              btn.textContent = (r && r.ok) ? 'No Feed ✓' : 'Erro';
-            });
-          });
+          stComicsDrawerBody.replaceChildren(cards);
         });
       }
 
       function loadRuffleScript() {
         if (window.RufflePlayer && ruffleLoaded) return Promise.resolve();
-        return new Promise((resolve, reject) => {
+        if (rufflePending) return rufflePending;
+        rufflePending = new Promise((resolve, reject) => {
           const s = document.createElement('script');
           s.src = 'ruffle/ruffle.js';
           s.onload = () => { ruffleLoaded = true; resolve(); };
-          s.onerror = () => reject(new Error('Falha ao carregar ruffle/ruffle.js'));
+          s.onerror = () => {
+            rufflePending = null;
+            s.remove();
+            reject(new Error('Falha ao carregar ruffle/ruffle.js'));
+          };
           document.head.appendChild(s);
         });
+        return rufflePending;
       }
 
       async function openSwfMode(swf = 'Builds/CharBuilder.swf', extraParams = null) {
@@ -427,6 +535,7 @@
         swfShell.classList.add('is-open');
         renderSwfChrome();
         try {
+          const stamp = await swfVersion(swf);
           await loadRuffleScript();
           const ruffle = window.RufflePlayer;
           const factory = ruffle.newest ? ruffle.newest() : ruffle;
@@ -443,14 +552,13 @@
           }
           const u = new URL(swf, location.origin);
           const loc = window.StudioI18n ? window.StudioI18n.getLang() : 'pt';
-          const seriesNames = { pt: 'Minhas Tiras', es: 'Mis Cómics', fr: 'Mes BD', en: 'My Comics' };
           const pack = swf.indexOf('ComicBuilder') !== -1
-            ? JSON.stringify({ art: {}, locale: loc, series: [{ series_id: 1, name: seriesNames[loc] || seriesNames.pt, count: 0 }], name: 'Local' })
+            ? JSON.stringify({ art: {}, locale: loc, series: [{ series_id: 1, name: t('host.mySeries', 'Minhas Tiras'), count: 0 }], name: 'Local' })
             : LOCAL_PACK;
           u.searchParams.set('pack', pack);
           u.searchParams.set('btype', '4');
           u.searchParams.set('locale', loc);
-          u.searchParams.set('_v', String(Date.now()));
+          u.searchParams.set('_v', stamp);
           const params = { pack, btype: '4', locale: loc };
           if (currentUser) {
             const uid = String(currentUser.user_id);
@@ -470,12 +578,21 @@
           if (cidVal) {
             u.searchParams.set('comic_id', cidVal);
             params.comic_id = cidVal;
-            lastSavedComic.comic_id = cidVal;
-            if (stComicPublishBtn) stComicPublishBtn.hidden = false;
+            lastSavedComic = {
+              comic_id: cidVal,
+              title: String((extraParams && extraParams.title) || lastSavedComic.title || t('host.untitled', 'Sem título')),
+              user_id: currentUser ? Number(currentUser.user_id) : lastSavedComic.user_id
+            };
+            if (stComicPublishBtn) {
+              stComicPublishBtn.hidden = false;
+              stComicPublishBtn.disabled = false;
+              stComicPublishBtn.textContent = t('host.publishFeed', 'Publicar no Feed');
+            }
+            if (stComicFeedLink) stComicFeedLink.hidden = true;
           } else {
             lastSavedComic.comic_id = '';
-            if (stComicPublishBtn) stComicPublishBtn.hidden = true;
             if (stComicFeedLink) stComicFeedLink.hidden = true;
+            resetPublishButton();
           }
           if (fuidVal) {
             u.searchParams.set('friend_uid', fuidVal);
@@ -497,7 +614,7 @@
           });
         } catch (err) {
           console.error(err);
-          setStatus('Erro ao iniciar Ruffle/SWF.', true);
+          setStatus(t('host.swfLoadError', 'Erro ao iniciar Ruffle/SWF.'), true);
         }
       }
 
