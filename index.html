@@ -139,6 +139,9 @@
       const avatarSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('bitstrips_avatar_sync') : null;
       let player = null;
       let currentUser = null;
+      let authFromSession = false;
+      let sessionEnsuredFor = 0;
+      let sessionEnsuring = null;
       let ruffleLoaded = false;
       let rufflePending = null;
       let activeSwf = 'Builds/CharBuilder.swf';
@@ -246,7 +249,25 @@
         try { const j = JSON.parse(localStorage.getItem('bs_identity') || 'null'); if (j && Number(j.user_id) > 0) return j; } catch (_) {}
         return null;
       }
+      async function ensureBackendSession(uid) {
+        const id = Number(uid) || 0;
+        if (id <= 0 || authFromSession || sessionEnsuredFor === id || sessionEnsuring) return;
+        sessionEnsuredFor = id;
+        sessionEnsuring = fetchWithTimeout('/__session__', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ user_id: String(id) }).toString()
+        }, 8000).then((r) => r.ok ? r.json() : null).catch(() => null).then((j) => {
+          if (j && j.ok) authFromSession = true;
+          else sessionEnsuredFor = 0;
+          return j;
+        }).finally(() => { sessionEnsuring = null; });
+        return sessionEnsuring;
+      }
+
       async function refreshAuth() {
+        authFromSession = false;
         try {
           let j = null;
           try { j = await fetchJson('/api/bitstrips_auth.php?action=status&format=json', { credentials: 'same-origin' }); } catch (_) {}
@@ -259,6 +280,7 @@
             }
           }
           currentUser = (j && j.logged && j.user_id > 0) ? j : null;
+          authFromSession = !!currentUser;
           if (currentUser) await resolveAvatar(currentUser);
         } catch (_) { currentUser = null; }
         if (!currentUser) {
@@ -284,7 +306,10 @@
           const cached = readLocalIdentity();
           if (cached) { currentUser = cached; await resolveAvatar(currentUser); }
         }
-        if (currentUser && Number(currentUser.user_id) > 0) saveLocalIdentity(currentUser);
+        if (currentUser && Number(currentUser.user_id) > 0) {
+          saveLocalIdentity(currentUser);
+          ensureBackendSession(currentUser.user_id);
+        }
         return currentUser;
       }
 
@@ -386,6 +411,7 @@
         const cid = String(comicId || '');
         const resolvedUid = Number(uid) || (currentUser && currentUser.user_id ? Number(currentUser.user_id) : 0);
         lastSavedComic = { comic_id: cid, title: String(title || t('host.untitled', 'Sem título')), user_id: resolvedUid };
+        if (resolvedUid > 0) ensureBackendSession(resolvedUid);
         if (stComicPublishBtn) {
           stComicPublishBtn.hidden = !cid;
           stComicPublishBtn.disabled = false;

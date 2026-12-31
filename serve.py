@@ -1,7 +1,9 @@
 import base64
 import gzip
 import http.server
+import json
 import mimetypes
+import re
 import socketserver
 import os
 import urllib.parse
@@ -42,6 +44,73 @@ def _proxy_result(response, default_status=200):
         response.headers.get("Content-Type", "application/json; charset=utf-8"),
         _response_cookies(response.headers),
     )
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _dev_quick_login(uid: int):
+    """Abre sessao PHP no backend local via quick-login dev (loopback + CSRF).
+
+    So aceita backends em loopback, para nao expor login sem senha fora da maquina.
+    Devolve (status, payload, content-type, Set-Cookie) para o browser partilhar
+    a sessao entre a porta do launcher e o Apache (:8081).
+    """
+    if os.environ.get("BITSTRIPS_DEV_SESSION", "1").strip().lower() in ("0", "false", "off"):
+        return 403, b'{"ok":false,"error":"dev_session_disabled"}', "application/json; charset=utf-8", []
+    if uid <= 0:
+        return 400, b'{"ok":false,"error":"missing_user_id"}', "application/json; charset=utf-8", []
+    opener = urllib.request.build_opener(_NoRedirect())
+    for base in AUTH_BASES:
+        try:
+            u = urllib.parse.urlsplit(base)
+            if u.scheme not in ("http", "https") or u.hostname not in ("127.0.0.1", "localhost", "::1"):
+                continue
+            origin = f"{u.scheme}://{u.netloc}"
+            app_base = base[:-4] if base.endswith("/api") else base
+            login_url = app_base + "/login.php"
+            try:
+                with opener.open(urllib.request.Request(login_url, headers={"Accept": "text/html"}), timeout=5) as r:
+                    html = r.read().decode("utf-8", "replace")
+                    get_cookies = _response_cookies(r.headers)
+            except urllib.error.HTTPError as he:
+                html = he.read().decode("utf-8", "replace")
+                get_cookies = _response_cookies(he.headers)
+            m = re.search(r'name=["\']csrf_token["\']\s+value=["\']([^"\']+)["\']', html)
+            if not m:
+                continue
+            cookie_hdr = "; ".join(c.split(";", 1)[0] for c in get_cookies)
+            data = urllib.parse.urlencode({"quick_uid": str(uid), "csrf_token": m.group(1)}).encode("utf-8")
+            req = urllib.request.Request(login_url, data=data, method="POST", headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-Requested-With": "XMLHttpRequest",
+                "Origin": origin,
+                "Referer": login_url,
+                "Cookie": cookie_hdr,
+            })
+            try:
+                with opener.open(req, timeout=5) as r2:
+                    post_cookies = _response_cookies(r2.headers)
+            except urllib.error.HTTPError as he:
+                if he.code not in (302, 303):
+                    continue
+                post_cookies = _response_cookies(he.headers)
+            cookies = post_cookies or get_cookies
+            check_cookie = "; ".join(c.split(";", 1)[0] for c in cookies)
+            st_req = urllib.request.Request(
+                base + "/bitstrips_auth.php?action=status&format=json",
+                headers={"Cookie": check_cookie},
+            )
+            with opener.open(st_req, timeout=5) as rs:
+                j = json.loads(rs.read().decode("utf-8", "replace"))
+            if j.get("logged") and int(j.get("user_id") or 0) == uid:
+                payload = json.dumps({"ok": True, "user_id": uid, "username": j.get("username", "")}).encode("utf-8")
+                return 200, payload, "application/json; charset=utf-8", cookies
+        except Exception as e:
+            log(f"DEV session erro {base}: {e}")
+    return 502, b'{"ok":false,"error":"dev_session_failed"}', "application/json; charset=utf-8", []
 
 
 def _rotate_log():
@@ -228,6 +297,21 @@ class H(http.server.SimpleHTTPRequestHandler):
         path, qs, low = raw.path, raw.query, (raw.path + "?" + raw.query).lower()
         if path == "/modern" or path.startswith("/modern/"):
             self.send_error(404, "Not Found")
+            return
+        # Sessao dev partilhada com o Apache (:8081): so origens locais.
+        if path == "/__session__":
+            origin = self.headers.get("Origin")
+            if origin and origin != self._allow_origin():
+                self.send_error(403, "Forbidden")
+                return
+            try:
+                q = urllib.parse.parse_qs(body.decode("utf-8", errors="ignore"), keep_blank_values=True)
+                uid = int((q.get("user_id") or q.get("quick_uid") or ["0"])[-1])
+            except Exception:
+                uid = 0
+            status, payload, ctype, cookies = _dev_quick_login(uid)
+            log(f"POST /__session__ (uid={uid}) -> {status}")
+            self._send(status, payload, ctype, [("Set-Cookie", c) for c in cookies])
             return
         # Stub AMF minimo para o gateway legado do NetConnection.
         if low.rstrip("?").endswith("/flapjacks/gateway.php") or low == "/flapjacks/gateway.php":
