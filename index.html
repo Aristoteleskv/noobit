@@ -496,26 +496,83 @@
         if (!stComicPublishBtn) return;
         stComicPublishBtn.hidden = true;
         stComicPublishBtn.disabled = false;
+        comicAutoPublished = false; // reset flag
         setChromeAction(stComicPublishBtn, 'upload', t('host.publishFeed', 'Publicar no Feed'));
       }
+
+      // Flag para controle de auto-publicação (evita duplo publish se página recarregar)
+      let comicAutoPublished = false;
 
       window.bitstrips_comic_saved = function (comicId, title, uid) {
         const cid = String(comicId || '');
         const resolvedUid = Number(uid) || (currentUser && currentUser.user_id ? Number(currentUser.user_id) : 0);
         lastSavedComic = { comic_id: cid, title: String(title || t('host.untitled', 'Sem título')), user_id: resolvedUid };
         if (resolvedUid > 0) ensureBackendSession(resolvedUid);
+        comicAutoPublished = false; // reset para próxima salvação
+
         if (stComicPublishBtn) {
           stComicPublishBtn.hidden = !cid;
           stComicPublishBtn.disabled = false;
           setChromeAction(stComicPublishBtn, 'upload', t('host.publishFeed', 'Publicar no Feed'));
         }
         if (stComicFeedLink) stComicFeedLink.hidden = true;
+
+        // === NOVO: Auto-publication upon save ===
+        if (cid && !comicAutoPublished && resolvedUid > 0) {
+          comicAutoPublished = true;
+          // Pequeno delay para garantir que DOM/state esteja estável
+          setTimeout(async () => {
+            try {
+              const res = await apiComicRequest('publish', 'POST', {
+                comic_id: cid,
+                title: lastSavedComic.title,
+                user_id: String(resolvedUid)
+              });
+              if (res && res.ok) {
+                // Atualiza UI como se o usuário tivesse clicado em Publish
+                setChromeLabel(stComicPublishBtn, t('host.published', 'Publicado ✓'));
+                if (stComicFeedLink && res.post_url) {
+                  const href = safeBackendUrl(res.post_url);
+                  if (href) {
+                    stComicFeedLink.href = href;
+                    stComicFeedLink.hidden = false;
+                  }
+                }
+                setStatus(t('host.comicPublished', 'Banda desenhada publicada no Feed do Noop!'), true);
+              } else {
+                setStatus(t('host.publishFailed', 'Não foi possível publicar no Feed.'), true);
+                // Reactivate manual publish button on failure
+                if (stComicPublishBtn) {
+                  setChromeAction(stComicPublishBtn, 'upload', t('host.publishFeed', 'Publicar no Feed'));
+                  stComicPublishBtn.disabled = false;
+                }
+              }
+            } catch (err) {
+              setStatus(t('host.publishFailed', 'Erro na publicação automática.'), true);
+              if (stComicPublishBtn) {
+                setChromeAction(stComicPublishBtn, 'upload', t('host.publishFeed', 'Publicar no Feed'));
+                stComicPublishBtn.disabled = false;
+              }
+            }
+          }, 500);
+        }
+
         setStatus(tr('host.comicSaved', { title: lastSavedComic.title }, 'BD "{title}" guardada!'), true);
       };
 
       if (stComicPublishBtn) {
         stComicPublishBtn.addEventListener('click', async () => {
           if (!lastSavedComic.comic_id) return;
+          
+          // Se já foi auto-publicado, apenas reseta o estado e mostra o button novamente
+          if (comicAutoPublished) {
+            comicAutoPublished = false;
+            setChromeAction(stComicPublishBtn, 'upload', t('host.publishFeed', 'Publicar no Feed'));
+            stComicPublishBtn.disabled = false;
+            setStatus('', false);
+            return;
+          }
+          
           stComicPublishBtn.disabled = true;
           setChromeLabel(stComicPublishBtn, t('host.publishing', 'A publicar...'));
           const res = await apiComicRequest('publish', 'POST', {
