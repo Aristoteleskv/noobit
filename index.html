@@ -8,7 +8,8 @@
   <meta http-equiv="Expires" content="0" />
   <title>Bitstrips CharBuilder</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="studio/studio.css?v=20261231a" />
+  <link rel="stylesheet" href="studio/studio.css?v=20270101a" />
+  <script src="studio/svg-icons.js?v=20270101a"></script>
   <script>
     // Rewrites any old Bitstrips host to this local server before Ruffle uses fetch.
     (function () {
@@ -84,17 +85,16 @@
   <div id="swfShell">
     <div id="stComicTopBar" class="st-comic-topbar" hidden>
       <div class="st-comic-left">
-        <button id="stComicBackBtn" class="st-comic-close" type="button" title="Voltar ao Avatar" aria-label="Voltar ao Avatar">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
+        <button id="stComicBackBtn" class="st-comic-close" type="button" title="Voltar ao Avatar" aria-label="Voltar ao Avatar"></button>
+        <span class="st-comic-brand-ico" aria-hidden="true"></span>
         <span id="stComicTitle" class="st-comic-title">Estúdio de Banda Desenhada</span>
       </div>
       <div class="st-comic-right">
-        <button id="stComicMyListBtn" class="st-comic-pill" type="button" style="cursor:pointer;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:700;">Minhas BDs</button>
-        <button id="stComicPublishBtn" class="st-comic-pill" type="button" hidden style="cursor:pointer;border:0;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:700;">Publicar no Feed</button>
-        <a id="stComicFeedLink" class="st-comic-pill" href="#" target="_top" hidden style="text-decoration:none;background:#10b981;color:#fff;font-weight:700;">Ver no Feed ↗</a>
+        <button id="stComicMyListBtn" class="st-comic-btn" type="button"></button>
+        <button id="stComicPublishBtn" class="st-comic-btn st-comic-btn--primary" type="button" hidden></button>
+        <a id="stComicFeedLink" class="st-comic-btn st-comic-btn--success" href="#" target="_top" hidden></a>
         <label class="st-comic-lang" title="Idioma / Language">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.8 12h16.4"/><path d="M12 3.5c2.4 2.5 3.7 5.3 3.7 8.5s-1.3 6-3.7 8.5c-2.4-2.5-3.7-5.3-3.7-8.5s1.3-6 3.7-8.5z"/></svg>
+          <span class="st-comic-lang-ico" aria-hidden="true"></span>
           <select id="stComicLangSelect" aria-label="Idioma da Banda Desenhada">
             <option value="pt">PT</option>
             <option value="en">EN</option>
@@ -102,16 +102,17 @@
             <option value="fr">FR</option>
           </select>
         </label>
-        <span id="stComicPill" class="st-comic-pill">Banda Desenhada</span>
+        <span id="stComicPill" class="st-comic-pill"></span>
       </div>
     </div>
-    <div id="stComicsDrawer" hidden style="position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,.52);display:none;align-items:center;justify-content:center;padding:16px;">
-      <div style="background:#fff;border-radius:16px;max-width:720px;width:100%;max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(15,23,42,.28);">
-        <div style="padding:14px 18px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:15px;">
+    <div id="stComicsDrawer" class="st-comics-drawer" hidden>
+      <div class="st-comics-modal">
+        <div class="st-comics-modal-head">
+          <span class="st-comics-modal-ico" aria-hidden="true"></span>
           <span id="stComicsDrawerTitle">Minhas Bandas Desenhadas</span>
-          <button id="stComicsDrawerClose" type="button" style="border:0;background:none;font-size:22px;cursor:pointer;line-height:1;">&times;</button>
+          <button id="stComicsDrawerClose" class="st-comics-close" type="button" aria-label="Fechar"></button>
         </div>
-        <div id="stComicsDrawerBody" style="padding:16px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;"></div>
+        <div id="stComicsDrawerBody" class="st-comics-grid"></div>
       </div>
     </div>
     <div id="player-wrap"><div class="st-swf-card"><div id="player" role="application" aria-label="Editor clássico Bitstrips (SWF)"></div></div></div>
@@ -124,11 +125,38 @@
     (function () {
       const LOCAL_PACK = "eJzj4mZkTywq4eJmZOQtTi3KTC3mZGQUTUoszkyOz8lMAvEEcyvji0tK09I4GRn5S4tTi+IzU1gYhMGsvMTcVDZun/zkxBxOMJuBEQBr/BZQ";
       const t = (key, fallback) => (window.StudioI18n ? window.StudioI18n.t(key, fallback) : (fallback || key));
+      const iconSvg = (name, size) => (window.StudioIcons ? window.StudioIcons.iconSvg(name, size) : '');
       function tr(key, vars, fallback) {
         let s = String(t(key, fallback));
         if (vars) Object.keys(vars).forEach((k) => { s = s.split('{' + k + '}').join(String(vars[k])); });
         return s;
       }
+      function setChromeAction(el, icon, label, size) {
+        if (!el) return;
+        el.innerHTML = iconSvg(icon, size || 16) + '<span class="st-comic-label"></span>';
+        setChromeLabel(el, label);
+      }
+      function setChromeLabel(el, label) {
+        if (!el) return;
+        const span = el.querySelector('.st-comic-label');
+        if (span) span.textContent = label;
+        else el.textContent = label;
+      }
+      function paintChromeIcons() {
+        const back = document.getElementById('stComicBackBtn');
+        if (back) back.innerHTML = iconSvg('back', 17);
+        const brand = document.querySelector('.st-comic-brand-ico');
+        if (brand) brand.innerHTML = iconSvg('bubble', 17);
+        const langIco = document.querySelector('.st-comic-lang-ico');
+        if (langIco) langIco.innerHTML = iconSvg('globe', 14);
+        const pill = document.getElementById('stComicPill');
+        if (pill) pill.innerHTML = iconSvg('comic', 14) + '<span class="st-comic-label"></span>';
+        const drawerHead = document.querySelector('.st-comics-modal-ico');
+        if (drawerHead) drawerHead.innerHTML = iconSvg('library', 18);
+        const drawerClose = document.getElementById('stComicsDrawerClose');
+        if (drawerClose) drawerClose.innerHTML = iconSvg('close', 17);
+      }
+      paintChromeIcons();
       const statusEl = document.getElementById('status');
       const container = document.getElementById('player');
       const stComicTopBar = document.getElementById('stComicTopBar');
@@ -156,11 +184,15 @@
         }
         const backLabel = t('host.backToAvatar', 'Voltar ao Avatar');
         if (stComicTitle) stComicTitle.textContent = t('host.comicTitle', 'Estúdio de Banda Desenhada');
-        if (stComicPill) stComicPill.textContent = t('host.comicPill', 'Banda Desenhada');
+        paintChromeIcons();
+        setChromeAction(stComicMyListBtn, 'library', t('host.myComics', 'Minhas BDs'));
+        setChromeAction(stComicPublishBtn, 'upload', t('host.publishFeed', 'Publicar no Feed'));
+        setChromeAction(stComicFeedLink, 'external', t('host.viewFeed', 'Ver no Feed ↗'));
+        setChromeLabel(stComicPill, t('host.comicPill', 'Banda Desenhada'));
         if (stComicBackBtn) { stComicBackBtn.title = backLabel; stComicBackBtn.setAttribute('aria-label', backLabel); }
-        if (stComicMyListBtn) stComicMyListBtn.textContent = t('host.myComics', 'Minhas BDs');
-        if (stComicPublishBtn && !stComicPublishBtn.disabled) stComicPublishBtn.textContent = t('host.publishFeed', 'Publicar no Feed');
-        if (stComicFeedLink) stComicFeedLink.textContent = t('host.viewFeed', 'Ver no Feed ↗');
+        if (stComicPublishBtn && stComicPublishBtn.disabled && !stComicPublishBtn.hidden) {
+          setChromeLabel(stComicPublishBtn, t('host.publishing', 'A publicar...'));
+        }
         const drawerTitle = document.getElementById('stComicsDrawerTitle');
         if (drawerTitle) drawerTitle.textContent = t('host.myComicsTitle', 'Minhas Bandas Desenhadas');
         const playerEl = document.getElementById('player');
@@ -404,7 +436,7 @@
         if (!stComicPublishBtn) return;
         stComicPublishBtn.hidden = true;
         stComicPublishBtn.disabled = false;
-        stComicPublishBtn.textContent = t('host.publishFeed', 'Publicar no Feed');
+        setChromeAction(stComicPublishBtn, 'upload', t('host.publishFeed', 'Publicar no Feed'));
       }
 
       window.bitstrips_comic_saved = function (comicId, title, uid) {
@@ -415,7 +447,7 @@
         if (stComicPublishBtn) {
           stComicPublishBtn.hidden = !cid;
           stComicPublishBtn.disabled = false;
-          stComicPublishBtn.textContent = t('host.publishFeed', 'Publicar no Feed');
+          setChromeAction(stComicPublishBtn, 'upload', t('host.publishFeed', 'Publicar no Feed'));
         }
         if (stComicFeedLink) stComicFeedLink.hidden = true;
         setStatus(tr('host.comicSaved', { title: lastSavedComic.title }, 'BD "{title}" guardada!'), true);
@@ -425,14 +457,14 @@
         stComicPublishBtn.addEventListener('click', async () => {
           if (!lastSavedComic.comic_id) return;
           stComicPublishBtn.disabled = true;
-          stComicPublishBtn.textContent = t('host.publishing', 'A publicar...');
+          setChromeLabel(stComicPublishBtn, t('host.publishing', 'A publicar...'));
           const res = await apiComicRequest('publish', 'POST', {
             comic_id: lastSavedComic.comic_id,
             title: lastSavedComic.title,
             user_id: String(lastSavedComic.user_id || (currentUser ? currentUser.user_id : 0) || '')
           });
           if (res && res.ok) {
-            stComicPublishBtn.textContent = t('host.published', 'Publicado ✓');
+            setChromeLabel(stComicPublishBtn, t('host.published', 'Publicado ✓'));
             if (stComicFeedLink && res.post_url) {
               const href = safeBackendUrl(res.post_url);
               if (href) {
