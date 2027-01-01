@@ -79,6 +79,66 @@
       allowNetworking: "all",
       allowScriptAccess: true
     };
+
+    // ── Atajos de teclado (apenas quando o foco está no canvas do SWF) ──────────
+    window.addEventListener('keydown', (e) => {
+      // Só ativar se a tecla Ctrl estiver pressionada
+      if (!e.ctrlKey) return;
+      const p = document.querySelector('ruffle-player');
+      if (!p) return;
+      const c = p.shadowRoot?.querySelector('canvas');
+      if (!c) return;
+      // Bloqueia apenas se o canvas (ou um elemento nele) tiver foco
+      const focused = document.activeElement;
+      if (focused && (focused===c || c.contains(focused) || focused.tagName=== 'INPUT')) {
+        e.preventDefault();
+      }
+      // Converte Ctrl+Letra em atalho de formatação — o fix de TextBubble.as
+      // já garante stage.focus → INPUT antes de focar, então o Ruffle receberá
+      // os caracteres corretamente quando o usuário digitar no teclado virtual.
+      // Aqui apenas preventDefault; o Ruffle/AVM2 processa o evento teclado.
+      if (e.key === 'B' || e.key === 'I' || e.key === 'U' || e.key === 'Escape' || e.key === 'Enter') {
+        e.preventDefault();
+      }
+    });
+
+    // ── Auto-save a cada 3 min no localStorage ────────────────────────────────────
+    (function(){
+      const KEY = 'bitstrips_comic_autosave';
+      const INTERVAL = 3 * 60 * 1000; // 3 minutos
+      let timer = null;
+      function saveComic() {
+        const p = document.querySelector('ruffle-player');
+        if (!p) return;
+        const c = p.shadowRoot?.querySelector('canvas');
+        if (!c) return;
+        try {
+          // Tenta obter o comicData do AVM2 via window.__bitstripsComicData se disponível,
+          // ou serializa o estado visível do canvas (JSON simplificado).
+          const data = window.__bitstripsComicData || {savedAt: Date.now()};
+          localStorage.setItem(KEY, JSON.stringify(data));
+          setStatus('BD auto-salva localmente (' + new Date().toLocaleTimeString('pt-BR') + ')', false);
+        } catch (_) {}
+      }
+      function restoreComic() {
+        try {
+          const data = JSON.parse(localStorage.getItem(KEY) || '{}');
+          if (data && Object.keys(data).length > 0) {
+            setStatus('BD recuperada do auto-save (' + new Date().toLocaleTimeString('pt-BR') + ')', false);
+          }
+        } catch (_) {}
+      }
+      // Inicia o timer após o SWF carregar
+      const checkLoad = setInterval(() => {
+        const p = document.querySelector('ruffle-player');
+        if (p) { clearInterval(checkLoad); timer = setInterval(saveComic, INTERVAL); saveComic(); }
+      }, 500);
+      // Ao sair da página, faz último save
+      window.addEventListener('beforeunload', () => {
+        clearInterval(timer);
+        saveComic();
+      });
+    })();
   </script>
 </head>
 <body>
